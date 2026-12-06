@@ -32,6 +32,6 @@ dsh plugin add https://github.com/shengsheng778/dsh-ark-lore/releases/download/v
 
 ## Feedback
 
-QQ group: `1129849036` (Chinese). Test builds, bug reports, and data corrections go there.
+Open an issue on GitHub: [shengsheng778/dsh-ark-lore/issues](https://github.com/shengsheng778/dsh-ark-lore/issues). Test builds, bug reports, and data corrections go there.
 
 
