@@ -1,16 +1,24 @@
 {
   "name": "dsh-ark-lore",
-  "version": "0.11.4",
-  "description": "Arknights lore memory for DeepSeek Harness: faction files, alias routing, in-world timeline.",
+  "version": "1.0.0",
+  "description": "Arknights lore memory for AI agents: faction files, alias routing, in-world timeline, story and operator-record lookup. Works as a DeepSeek Harness plugin and as an MCP server (Claude, Cursor, etc.).",
   "type": "module",
   "main": "./index.js",
   "exports": {
     ".": "./index.js",
     "./语言/*.json": "./语言/*.json",
-    "./icon": "./icon.svg"
+    "./icon": "./icon.svg",
+    "./mcp": "./源码/mcp.js"
+  },
+  "bin": {
+    "dsh-ark-lore": "./mcp.js",
+    "ark-lore-mcp": "./mcp.js",
+    "ark-lore-fetch-text": "./脚本/fetch-text.mjs"
   },
   "files": [
     "index.js",
+    "CHANGELOG.md",
+    "mcp.js",
     "源码",
     "数据",
     "技能",
@@ -32,7 +40,11 @@
     "deepseek-harness",
     "arknights",
     "lore",
-    "memory"
+    "memory",
+    "mcp",
+    "mcp-server",
+    "claude",
+    "cursor"
   ],
   "license": "MIT",
   "author": "shengsheng778",
@@ -52,5 +64,8 @@
     "bundle": {
       "patch": "./cordis.patch.yml"
     }
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2"
   }
 }

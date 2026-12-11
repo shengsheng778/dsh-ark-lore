@@ -13,8 +13,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: Install dependencies
+        run: npm ci
       - name: Syntax check
-        run: node --check index.js
+        run: node --check index.js && node --check mcp.js
       - name: Data lint
         run: node 脚本/lint.mjs
       - name: Fetch story and record text

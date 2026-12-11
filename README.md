@@ -1,6 +1,6 @@
 ﻿# dsh-ark-lore · 方舟记忆库
 
-给 DeepSeek Harness（DSH）用的《明日方舟》世界观记忆插件。不是把整本设定塞进提示词，而是拆成势力小文件，模型要用的时候按 id 取，一次只拿需要的那一段。
+给 AI 用的《明日方舟》世界观记忆：DeepSeek Harness（DSH）插件，也能作为 MCP 服务给 Claude、Cursor 等软件用。不是把整本设定塞进提示词，而是拆成势力小文件，模型要用的时候按 id 取，一次只拿需要的那一段。
 
 插件自带：一篇《泰拉世界观总览》、503 个实体、607 个事件、70 条社区梗、一张泰拉常识卡，以及 2326 段剧情（427 主线 + 399 密录 + 1233 活动 + 267 肉鸽）和 423 名干员档案的目录。剧情台词和档案原文不随插件分发，装好后用 `ark_web action=fetch_text` 从游戏数据拉到你自己电脑上（约 38 万句、3658 段档案）。实体覆盖国家、城市、组织、人物、概念；事件从 1002 年铺到 1099 年，全部按泰拉历排。数据是纯 JSON/Markdown，跟插件代码分家，改数据不用碰代码。
 
@@ -10,7 +10,8 @@
 
 ```
 dsh-ark-lore/
-├─ index.js              插件入口（注册工具和技能）
+├─ index.js              DSH 插件入口（注册工具和技能）
+├─ mcp.js                MCP 入口（Claude、Cursor 等）
 ├─ cordis.patch.yml      插进 profile 的补丁
 ├─ 使用说明书.md         使用说明（中文）
 ├─ 源码/                  检索、时间线、格式
@@ -26,19 +27,19 @@ dsh-ark-lore/
 ├─ 脚本/lint.mjs      数据检查
 ├─ 脚本/query.mjs     命令行查询
 ├─ 脚本/visualize.mjs 生成时间线 HTML
-└─ 测试/                 50 条测试
+└─ 测试/                 54 条测试
 ```
 
 ## 装到 DSH
 
-要求：DSH 0.2.x，Node 20 以上。插件没有 npm 依赖。本地查询不用联网；`ark_web` 要连 prts.wiki 和 fastly.jsdelivr.net（连不上会换 raw.githubusercontent.com）。
+要求：DSH 0.2.x，Node 20 以上。DSH 插件部分不需要装 npm 依赖（MCP 入口才用到官方 MCP SDK）。本地查询不用联网；`ark_web` 要连 prts.wiki 和 fastly.jsdelivr.net（连不上会换 raw.githubusercontent.com）。
 
-`dsh-ark-lore-0.11.4.tgz` 用 `npm pack` 在插件目录里打出来；别人拿 zip 的话，解压后按「本地目录」装。
+`dsh-ark-lore-1.0.0.tgz` 用 `npm pack` 在插件目录里打出来；别人拿 zip 的话，解压后按「本地目录」装。
 
 **桌面端（推荐）**
 
 1. 打开「插件」，右上角「＋ 添加插件」。
-2. 来源选「本地目录」，指向解压后的 `dsh-ark-lore` 文件夹；或者来源选「本地 .tgz」，指向 `dsh-ark-lore-0.11.4.tgz`。
+2. 来源选「本地目录」，指向解压后的 `dsh-ark-lore` 文件夹；或者来源选「本地 .tgz」，指向 `dsh-ark-lore-1.0.0.tgz`。
 3. 装完启用，重启一次 DSH（换新模块要重启）。
 4. 新建会话，问一句「龙门后来怎么样了」，模型应该会先调 `ark_find`。
 5. 想读剧情台词和干员档案，先让模型跑一次 `ark_web action=fetch_text`（每次拉 400 段，跑几次就齐了）；或者在插件目录里跑 `node 脚本/fetch-text.mjs`，一次拉完，大概一分钟。
@@ -46,7 +47,7 @@ dsh-ark-lore/
 **命令行**
 
 ```bash
-dsh plugin --profile <你的 profile> add /绝对路径/dsh-ark-lore-0.11.4.tgz
+dsh plugin --profile <你的 profile> add /绝对路径/dsh-ark-lore-1.0.0.tgz
 ```
 
 Web profile 可以直接加；Electron 桌面的 `desktop` profile 由应用管理，用界面装，别用命令行。
@@ -56,6 +57,31 @@ Web profile 可以直接加；Electron 桌面的 `desktop` profile 由应用管�
 - 插件列表里有「方舟记忆库」。
 - 会话里能看到 `ark_find` / `ark_read` / `ark_timeline` / `ark_web` 四个工具。
 - 问「整合运动跟龙门什么关系」，回答里应该带出 1097 年 1 月那次进攻，而不是泛泛而谈。
+
+## 在 Claude、Cursor 等软件里用（MCP）
+
+除了 DSH，凡是支持 MCP 的软件都能用：Claude Desktop、Claude Code、Cursor、Cherry Studio 等。四个工具和 DSH 里一模一样，使用规矩写在服务说明里。要求 Node 20 以上。
+
+**Claude Desktop / Cursor / Cherry Studio**：在 MCP 配置里加一段（Claude Desktop 是 `claude_desktop_config.json`，Cursor 是 `~/.cursor/mcp.json`）：
+
+```json
+{
+  "mcpServers": {
+    "ark-lore": {
+      "command": "npx",
+      "args": ["-y", "dsh-ark-lore"]
+    }
+  }
+}
+```
+
+**Claude Code**：
+
+```bash
+claude mcp add ark-lore -- npx -y dsh-ark-lore
+```
+
+想换存储位置，在 `args` 后面加 `"--state", "/你的/目录"`，或者设环境变量 `ARK_LORE_STATE`。和 DSH 共用默认的 `~/.dsh/ark-lore`，原文下载一次两边都能用。第一次读剧情前，让模型跑一次 `ark_web action=fetch_text`，或者跑 `npx -p dsh-ark-lore ark-lore-fetch-text` 一次拉完。
 
 ## 四个工具
 
@@ -167,7 +193,7 @@ node 脚本/fetch-text.mjs --state /tmp/ark-lore   # 下载原文
 ARK_LORE_STATE=/tmp/ark-lore node --test 测试/*.mjs
 ```
 
-原文没下载时，依赖原文的 7 条测试会跳过并说明原因；CI 会先下载，缺了就算失败。命令行查询默认读 `~/.dsh/ark-lore` 里的原文，可用 `ARK_LORE_STATE` 换。
+先跑 `npm install` 装 MCP SDK（测 MCP 入口要用）。原文没下载时，依赖原文的 7 条测试会跳过并说明原因；CI 会先下载，缺了就算失败。命令行查询默认读 `~/.dsh/ark-lore` 里的原文，可用 `ARK_LORE_STATE` 换。
 
 `lint` 有错误会返回非零；警告不拦。
 

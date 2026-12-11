@@ -42,19 +42,29 @@ export function migrateState(dataDir, stateDir, logger) {
   return moved
 }
 
-export function apply(ctx, config = {}) {
+/**
+ * 不依赖 DSH 的核心：加载数据、建好四个工具。DSH 插件入口和 MCP 入口都用它。
+ * 返回的工具是 { name, description, parameters, execute(args) → { text } }。
+ */
+export function createArkLore(config = {}, logger) {
   const dataDir = config.dataDir
     ? expandHome(config.dataDir)
     : fileURLToPath(new URL('./数据/', import.meta.url))
 
   // 修正、新梗、新剧情存在插件目录外，插件更新不会冲掉
   const stateDir = config.stateDir ? expandHome(config.stateDir) : join(homedir(), '.dsh', 'ark-lore')
-  migrateState(dataDir, stateDir, ctx.logger)
+  migrateState(dataDir, stateDir, logger)
 
   const corpus = loadCorpus(dataDir, { stateDir })
+  const tools = [...createTools(corpus, config), ...createLiveTools(corpus, stateDir, config)]
+  return { corpus, tools, dataDir, stateDir }
+}
+
+export function apply(ctx, config = {}) {
+  const { corpus, tools } = createArkLore(config, ctx.logger)
   const disposers = []
 
-  for (const definition of [...createTools(corpus, config), ...createLiveTools(corpus, stateDir, config)]) {
+  for (const definition of tools) {
     disposers.push(ctx.tools.register(definition))
   }
 
