@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import { resolve } from 'node:path'
 
 import { createArkLore } from '../index.js'
+import { FUN_COMMANDS, FUN_FLAG_OPTIONS, FUN_HELP, FUN_VALUE_OPTIONS, runFun } from './cli-fun.js'
 import { exportDataset } from './dataset.js'
 import { downloadText } from './fulltext.js'
 import { compareText, relationsText } from './relations.js'
@@ -40,6 +41,8 @@ const HELP = `方舟记忆库 · 命令行
   web [目录]                     生成网页版，默认 ./ark-lore-web，双击 index.html 就能看
       --with-text                  带上本机原文（只给自己看，别上传）
 
+${FUN_HELP}
+
 通用选项
   --state <目录>                 原文和修正存哪儿，默认 ~/.dsh/ark-lore（也可设 ARK_LORE_STATE）
   --data <目录>                  换一套设定数据（也可设 ARK_LORE_DATA）
@@ -47,8 +50,8 @@ const HELP = `方舟记忆库 · 命令行
   -h, --help                     看这份说明
   -v, --version                  版本号`
 
-const VALUE_OPTIONS = new Set(['--state', '--data', '--format', '--kind', '--speaker', '--type', '--topic', '--source', '--limit'])
-const FLAG_OPTIONS = new Set(['--json', '--with-text', '-h', '--help', '-v', '--version'])
+const VALUE_OPTIONS = new Set(['--state', '--data', '--format', '--kind', '--speaker', '--type', '--topic', '--source', '--limit', ...FUN_VALUE_OPTIONS])
+const FLAG_OPTIONS = new Set(['--json', '--with-text', '-h', '--help', '-v', '--version', ...FUN_FLAG_OPTIONS])
 
 export function parseArgs(argv) {
   const positional = []
@@ -90,11 +93,11 @@ function cliText(text) {
     .replace(/view=(\w+)/g, '加 $1 参数')
 }
 
-const COMMANDS = new Set(['find', 'read', 'timeline', 'around', 'relations', 'compare', 'canon', 'stats', 'fetch', 'export', 'web', 'help'])
+const COMMANDS = new Set(['find', 'read', 'timeline', 'around', 'relations', 'compare', 'canon', 'stats', 'fetch', 'export', 'web', 'help', ...FUN_COMMANDS])
 const expandHome = (value) => resolve(String(value).replace(/^~(?=$|[\\/])/, homedir()))
 
 /** 跑一条命令。out/err 是写字符串的函数，返回退出码。测试直接调它。 */
-export async function run(argv, { out = (text) => process.stdout.write(`${text}\n`), err = (text) => process.stderr.write(`${text}\n`), env = process.env } = {}) {
+export async function run(argv, { out = (text) => process.stdout.write(`${text}\n`), err = (text) => process.stderr.write(`${text}\n`), env = process.env, input = process.stdin } = {}) {
   let parsed
   try {
     parsed = parseArgs(argv)
@@ -125,6 +128,8 @@ export async function run(argv, { out = (text) => process.stdout.write(`${text}\
     stateDir: options.state ?? env.ARK_LORE_STATE,
   }, logger)
   const text = rest.join(' ').trim()
+
+  if (FUN_COMMANDS.has(command)) return runFun(command, rest, options, { corpus, out, err, version, input, expandHome })
 
   switch (command) {
     case 'find': {

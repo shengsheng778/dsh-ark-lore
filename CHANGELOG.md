@@ -15,6 +15,10 @@
 - 考据对照：新工具 `ark_compare`、命令行 `ark-lore compare`。同一人物、事件或关键词在设定卡、时间线、本人档案、别人的档案、剧情台词（按篇章）、语音里的说法放一起，`topic` 缩小话题；自动提示档案字段和年龄说法不一、「登场前就被提到」的伏笔候选，异格干员（如耀骑士临光）并到同一个人。网页版新增「考据对照」页。
 - 剧情目录标上游戏里的上线顺序（`order`，`脚本/story-order.mjs` 从 `story_review_table` 生成），考据时「最早出现」按它排。
 - 新导入路径 `dsh-ark-lore/relations`。
+- 新增角色扮演人设卡：`ark-lore persona <干员>` 用本机下载的语音、档案和剧情台词统计口吻、自称、对博士的称呼、口癖、常一起出场的人，附台词样本，输出 Markdown、扮演指令或酒馆角色卡（chara_card_v2）；`--all` 批量；AI 里用 `ark_read <干员> view=persona`。
+- 新增剧情问答：`ark-lore quiz`，五类题（猜语音、猜剧情台词、猜档案、泰拉历年份、势力），`--seed` 固定题目，`--json` 给机器人用；没下载原文时只出年份题和势力题。
+- 新增每日一档：`ark-lore daily` 按日期挑冷门档案、语音、剧情台词或泰拉设定，出发群文案、小红书文案和 1080×1440 图片卡（SVG）；`--days`、`--out` 批量。只生成，不自动发布。
+- 网页版加「玩法」页（右上角 Play）：剧情问答、每日一档（可下载 PNG 图片卡）、人设卡。
 - 当代码库用：补了 `docs/API.md` 和 TypeScript 类型 `index.d.ts`；新增 `dsh-ark-lore/dataset`、`dsh-ark-lore/web`、`dsh-ark-lore/cli` 三个导入路径。
 
 ## 1.0.0

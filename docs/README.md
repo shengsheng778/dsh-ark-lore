@@ -159,6 +159,29 @@ ark-lore web --with-text     # 带上本机已下载的原文（只给自己看�
 
 不带 `--with-text` 生成的网页只有插件自带内容和剧情目录，可以直接挂到 GitHub Pages（仓库里有现成的 `.github/workflows/pages.yml`，在 Settings → Pages 把 Source 选成「GitHub Actions」后手动跑一次）。
 
+**玩法：人设卡、剧情问答、每日一档**
+
+先 `ark-lore fetch` 下好原文，下面三样都在本机生成：
+
+```bash
+ark-lore persona 能天使                       # 人设卡：口吻、自称、怎么叫博士、口癖、关系、台词样本
+ark-lore persona 能天使 --format prompt       # 直接贴给 AI 的扮演指令
+ark-lore persona 能天使 --format tavern --out 能天使.json   # 酒馆（SillyTavern 等）角色卡
+ark-lore persona --all                       # 有语音或档案的人全做一遍
+
+ark-lore quiz                                # 剧情问答 10 题：猜语音、猜台词、猜档案、泰拉历年份、势力
+ark-lore quiz 20 --seed 周五局                # 同一个种子同一套题，拿去跟朋友比分
+ark-lore quiz --json                         # 只出题目 JSON，给群机器人用
+
+ark-lore daily                               # 今天的一档：冷门档案 / 语音 / 剧情一句 / 泰拉设定，发群用
+ark-lore daily --format xhs                  # 小红书笔记版
+ark-lore daily --days 7 --out 每日一档         # 一周份：每天 群.txt、小红书.txt、卡片.svg（1080×1440 竖版）
+```
+
+AI 里也能用：`ark_read <干员> view=persona` 直接拿到扮演指令。网页版右上角 **Play** 是同样三样玩法，每日一档能直接下载图片卡。
+
+人设卡、问答里的台词题和原文类的每日一档都摘了游戏原文，只在你电脑上生成，插件和仓库里不带；自己玩没事，发出去请注明出处、别商用。没下载原文时，问答只出年份题和势力题，每日一档只推插件自带的设定、事件和梗。这些只生成，不会替你发到任何地方。
+
 **导出数据集**
 
 ```bash

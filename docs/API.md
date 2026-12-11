@@ -113,7 +113,10 @@ const { text } = await tool.execute(JSON.parse(call.arguments))
 | `dsh-ark-lore/dataset` | `snapshot(corpus, { withText })` 纯数据快照（`withText` 时带上 `gamedata`）；`exportDataset(corpus, dir, { format, withText })` 导出文件；`toCsv(rows, columns)` |
 | `dsh-ark-lore/relations` | 关系图谱和考据对照：`relationGraph(corpus)` 整张网（`nodes`/`edges`/`adj`，按内容缓存）；`relationsOf(corpus, id, { types })` 某点的邻居；`egoGraph(corpus, id, { depth, types, max, withEvents })` 以某点为中心的局部网；`relationsText(corpus, id, { with, type, limit })` 给 AI 的文字；`compareSources(corpus, idOrKeyword, { topic })` 各出处说法（`groups`、`hints`）；`compareText(...)` 排好版的文字 |
 | `dsh-ark-lore/web` | `buildWeb(corpus, dir, { withText })` 生成网页版 |
-| `dsh-ark-lore/cli` | `run(argv, { out, err })` 命令行本体，方便嵌到别的工具里 |
+| `dsh-ark-lore/cli` | `run(argv, { out, err, input })` 命令行本体，方便嵌到别的工具里 |
+| `dsh-ark-lore/persona` | `buildPersona(corpus, 名字)` 人设数据；`personaMarkdown(p)`、`personaPrompt(p)`、`personaTavern(p)` 三种输出；`personaCandidates(corpus)` 能做卡的人 |
+| `dsh-ark-lore/quiz` | `makeQuiz(corpus, { count, types, seed })` 出一套题（`{ type, prompt, quote, options, answer, explain, ref }`）；`quizTypesAvailable(corpus)`；`quizText(q)` 纯文字版 |
+| `dsh-ark-lore/daily` | `dailyPick(corpus, { date, kind, salt })` 挑一档；`dailyGroupText`、`dailyXhsText`、`dailySvg`、`dailyLayout`（图片卡排版，canvas 也能画） |
 
 `snapshot()` 的结果能原样喂回 `new Corpus(...)`，网页版就是这么在浏览器里跑同一套查询的。
 

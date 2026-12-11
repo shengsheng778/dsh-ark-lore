@@ -12,6 +12,7 @@ description: 明日方舟世界观、剧情时间线与社区梗。聊到泰拉�
 - 梗卡也走 `ark_find` / `ark_read`；梗是玩家间的说法，不是泰拉世界里的官方设定，别让角色自己说破。
 - 库里没有、对不上或明显过时，先用 `ark_web action=search` 搜 PRTS，再 `action=read` 读页面；核实后 `action=fix` 写修正，必须带 `source` 或 `url`。不要凭印象改数据。
 - 问干员技能、天赋、模组用 `ark_read <干员> view=skills`；问语音用 `view=voice`；问敌人先 `ark_find kind=enemy`。
+- 要扮演某个干员时，先 `ark_read <干员> view=persona` 拿人设卡（自称、怎么叫博士、口癖、关系、台词样本），照着口吻说，台词样本只学语气别整句照搬。
 - 问「某句话谁说的、在哪」用 `ark_find kind=line`，结果里的 `<剧情id>#<句号>` 再传给 `ark_read` 看前后文。
 - 问「谁和谁什么关系」用 `ark_relations`，两个人之间加 `with`；每条关系都带出处，别把「同场」「提到」说成亲属或敌对，具体关系回原文看。
 - 写考据、查设定前后矛盾、找伏笔用 `ark_compare`，`topic` 缩小话题。它给的「说法不一」「伏笔候选」是自动比出来的提示，下结论前回原文核对。

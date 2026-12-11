@@ -9,7 +9,7 @@ import { snapshot } from './dataset.js'
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/^\uFEFF/, '')
 
-/** 把 text.js + corpus.js + relations.js 拼成一段普通脚本，挂到 window.ArkLore 上。 */
+/** 把 text.js + corpus.js + relations.js 和玩法模块拼成一段普通脚本，挂到 window.ArkLore 上。 */
 export function bundleCorpus() {
   const strip = (source) => source
     .split('\n')
@@ -17,7 +17,16 @@ export function bundleCorpus() {
     .map((line) => line.replace(/^export\s+/, ''))
     .join('\n')
   const code = `${strip(read('./text.js'))}\n${strip(read('./corpus.js'))}\n${strip(read('./relations.js'))}`
-  return `;(function () {\n${code}\nwindow.ArkLore = { Corpus, norm, Relations: { relationGraph, relationsOf, egoGraph, compareSources, REL_TYPES, CMP_GROUPS } };\n})();\n`
+  // 玩法模块各包一层函数，免得顶层名字和 corpus.js 撞上；导出的名字摊到外层，后面的模块能直接用
+  const modules = []
+  const names = []
+  for (const file of ['./quiz.js', './persona.js', './daily.js']) {
+    const source = read(file)
+    const exported = [...source.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|class)\s+([A-Za-z_$][\w$]*)/gm)].map((match) => match[1])
+    modules.push(`const { ${exported.join(', ')} } = (function () {\n${strip(source)}\nreturn { ${exported.join(', ')} };\n})();`)
+    names.push(...exported)
+  }
+  return `;(function () {\n${code}\n${modules.join('\n')}\nwindow.ArkLore = { Corpus, norm, Relations: { relationGraph, relationsOf, egoGraph, compareSources, REL_TYPES, CMP_GROUPS }, ${names.join(', ')} };\n})();\n`
 }
 
 // 内联进 <script> 时，"</script" 会提前结束标签；代码里本来就不该有，有就报错
@@ -34,10 +43,11 @@ const jsonSafe = (value) => JSON.stringify(value).replaceAll('<', '\\u003c').rep
 export function buildWeb(corpus, outDir, { withText = false, version = '' } = {}) {
   const data = snapshot(corpus, { withText: false, version })
   const html = read('../网页/index.html')
-    .replace('/*__STYLE__*/', () => read('../网页/style.css'))
+    .replace('/*__STYLE__*/', () => `${read('../网页/style.css')}\n${read('../网页/play.css')}`)
     .replace('/*__CORPUS__*/', () => scriptSafe(bundleCorpus()))
     .replace('/*__DATA__*/', () => `window.ARK_DATA = ${jsonSafe(data)};`)
     .replace('/*__APP__*/', () => scriptSafe(read('../网页/app.js')))
+    .replace('/*__PLAY__*/', () => scriptSafe(read('../网页/play.js')))
     .replaceAll('__VERSION__', version || '')
 
   mkdirSync(outDir, { recursive: true })
