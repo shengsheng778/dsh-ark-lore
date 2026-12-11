@@ -1,5 +1,9 @@
 # 更新记录
 
+## 未发布
+
+- 加 `npm test`（语法检查、数据 lint、全部测试）和 `npm run check` / `lint` / `fetch-text` 几个脚本。
+
 ## 1.1.1
 
 - 加 `mcpName` 和 `server.json`，可以登记到官方 MCP Registry（registry.modelcontextprotocol.io）。功能没变。
