@@ -15,6 +15,7 @@
     "./mcp": "./源码/mcp.js",
     "./dataset": "./源码/dataset.js",
     "./web": "./源码/web.js",
+    "./relations": "./源码/relations.js",
     "./cli": "./源码/cli.js",
     "./persona": "./源码/persona.js",
     "./quiz": "./源码/quiz.js",

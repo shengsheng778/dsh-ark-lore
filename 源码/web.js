@@ -9,14 +9,14 @@ import { snapshot } from './dataset.js'
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/^\uFEFF/, '')
 
-/** 把 text.js + corpus.js 拼成一段普通脚本，挂到 window.ArkLore 上。 */
+/** 把 text.js + corpus.js + relations.js 和玩法模块拼成一段普通脚本，挂到 window.ArkLore 上。 */
 export function bundleCorpus() {
   const strip = (source) => source
     .split('\n')
     .filter((line) => !/^import\s/.test(line))
     .map((line) => line.replace(/^export\s+/, ''))
     .join('\n')
-  const code = `${strip(read('./text.js'))}\n${strip(read('./corpus.js'))}`
+  const code = `${strip(read('./text.js'))}\n${strip(read('./corpus.js'))}\n${strip(read('./relations.js'))}`
   // 玩法模块各包一层函数，免得顶层名字和 corpus.js 撞上；导出的名字摊到外层，后面的模块能直接用
   const modules = []
   const names = []
@@ -26,7 +26,7 @@ export function bundleCorpus() {
     modules.push(`const { ${exported.join(', ')} } = (function () {\n${strip(source)}\nreturn { ${exported.join(', ')} };\n})();`)
     names.push(...exported)
   }
-  return `;(function () {\n${code}\n${modules.join('\n')}\nwindow.ArkLore = { Corpus, norm, ${names.join(', ')} };\n})();\n`
+  return `;(function () {\n${code}\n${modules.join('\n')}\nwindow.ArkLore = { Corpus, norm, Relations: { relationGraph, relationsOf, egoGraph, compareSources, REL_TYPES, CMP_GROUPS }, ${names.join(', ')} };\n})();\n`
 }
 
 // 内联进 <script> 时，"</script" 会提前结束标签；代码里本来就不该有，有就报错

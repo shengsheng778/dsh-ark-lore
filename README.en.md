@@ -28,7 +28,7 @@ On the desktop app, use Plugins → Add plugin → Local folder / Local .tgz ins
 
 ## Use it outside DSH (MCP)
 
-Any MCP client works: Claude Desktop, Claude Code, Cursor, Cherry Studio and others. Same four tools; usage rules are sent as server instructions. Needs Node 20+.
+Any MCP client works: Claude Desktop, Claude Code, Cursor, Cherry Studio and others. Same six tools; usage rules are sent as server instructions. Needs Node 20+.
 
 Claude Desktop / Cursor (`claude_desktop_config.json` or `~/.cursor/mcp.json`):
 
@@ -81,6 +81,8 @@ Both optional:
 - `ark_find` — find an entity, event, meme, story, or enemy by name or fuzzy phrase; `kind=line` searches the exact wording of story lines and operator voice lines (optional `speaker`)
 - `ark_read` — read a card, operator record, story, or enemy; `summary`, `full`, `context`, `records`, `skills` (trait, talents, potentials, skills at level 7 and mastery 3, modules), `voice`; pass `<story id>#<line>` to read around a line
 - `ark_timeline` — browse events by Terra year, around an event, or by faction
+- `ark_relations` — relationship graph: membership, origin, shared events, story co-appearance and mentions, each with its source; `with=` for two characters
+- `ark_compare` — cross-source comparison for lore research: what cards, timeline, operator files, story lines and voice lines say about one character or keyword, with inconsistency and foreshadowing hints
 - `ark_web` — search/read PRTS, apply corrections, learn a new meme, download story, record, skill, voice and enemy data (`fetch_text`, `refresh=true` to re-download skills/voice/enemies), or sync new game stories
 
 ## Feedback
