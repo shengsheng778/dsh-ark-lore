@@ -279,6 +279,10 @@ test('真数据：能天使技能和模组、台词搜索、敌人图鉴', needT
   assert.match(corpus.read(storyHit.id), /→ 能天使：/)
 
   assert.ok(corpus.find('源石虫', 'enemy').rows.some((row) => row.id === 'enemy.enemy_1007_slime'))
+  // 人物和敌人同名时，不限类型先给人物卡
+  const talulah = corpus.find('塔露拉').rows
+  assert.equal(talulah[0]?.id, 'talulah')
+  assert.ok(talulah.some((row) => row.id === 'enemy.enemy_1503_talula'))
   assert.ok(corpus.stats().operators >= 400)
   assert.ok(corpus.stats().enemies >= 1000)
 })

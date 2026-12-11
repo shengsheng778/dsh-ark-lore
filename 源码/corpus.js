@@ -574,8 +574,11 @@ export class Corpus {
     const expanded = [q, ...this._expandQuery(q).map(norm)].join(' ')
     const allow = (key) => kind === 'any' || key.startsWith(`${kind}:`)
     const scores = new Map()
-    const add = (key, score, evidence) => {
+    // 不限类型时敌人卡降权：问「塔露拉」先给人物设定卡，敌人图鉴排后面
+    const enemyWeight = kind === 'any' ? 0.6 : 1
+    const add = (key, rawScore, evidence) => {
       if (!allow(key)) return
+      const score = key.startsWith('enemy:') ? rawScore * enemyWeight : rawScore
       const entry = scores.get(key) ?? { score: 0, alias: 0, grams: 0 }
       entry.score += score
       if (evidence === 'alias') entry.alias += score
