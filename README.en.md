@@ -43,7 +43,7 @@ Then ask the AI to run `ark_web action=fetch_text` once to download story and re
 From a local tarball (run `npm pack` in the plugin folder first):
 
 ```sh
-dsh plugin add /absolute/path/dsh-ark-lore-1.1.0.tgz
+dsh plugin add /absolute/path/dsh-ark-lore-1.1.1.tgz
 ```
 
 On the desktop app, use Plugins → Add plugin → Local folder / Local .tgz instead; the `desktop` profile is managed by the app.

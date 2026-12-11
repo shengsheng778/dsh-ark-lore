@@ -75,12 +75,12 @@ dsh-ark-lore/
 
 要求：DSH 0.2.x，Node 20 以上。DSH 插件部分不需要装 npm 依赖（MCP 入口才用到官方 MCP SDK）。本地查询不用联网；`ark_web` 要连 prts.wiki 和 fastly.jsdelivr.net（连不上会换 raw.githubusercontent.com）。
 
-`dsh-ark-lore-1.1.0.tgz` 用 `npm pack` 在插件目录里打出来；别人拿 zip 的话，解压后按「本地目录」装。
+`dsh-ark-lore-1.1.1.tgz` 用 `npm pack` 在插件目录里打出来；别人拿 zip 的话，解压后按「本地目录」装。
 
 **桌面端（推荐）**
 
 1. 打开「插件」，右上角「＋ 添加插件」。
-2. 来源选「本地目录」，指向解压后的 `dsh-ark-lore` 文件夹；或者来源选「本地 .tgz」，指向 `dsh-ark-lore-1.1.0.tgz`。
+2. 来源选「本地目录」，指向解压后的 `dsh-ark-lore` 文件夹；或者来源选「本地 .tgz」，指向 `dsh-ark-lore-1.1.1.tgz`。
 3. 装完启用，重启一次 DSH（换新模块要重启）。
 4. 新建会话，问一句「龙门后来怎么样了」，模型应该会先调 `ark_find`。
 5. 想读剧情台词和干员档案，先让模型跑一次 `ark_web action=fetch_text`（每次拉 400 段，跑几次就齐了）；或者在插件目录里跑 `node 脚本/fetch-text.mjs`，一次拉完，大概一分钟。
@@ -88,7 +88,7 @@ dsh-ark-lore/
 **命令行**
 
 ```bash
-dsh plugin --profile <你的 profile> add /绝对路径/dsh-ark-lore-1.1.0.tgz
+dsh plugin --profile <你的 profile> add /绝对路径/dsh-ark-lore-1.1.1.tgz
 ```
 
 已经发到 npm，Web profile 也可以直接按包名装：`dsh plugin --profile web add dsh-ark-lore`。
