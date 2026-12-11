@@ -18,8 +18,10 @@ function readJson(file, fallback) {
  *   势力/*.json   (array of entities, one file per faction)
  *   events.json       (array of events)
  *   导入/*.json    (optional { entities, events } patches)
+ * corrections.json / dynamic.json are read from options.stateDir (defaults to dir).
  */
-export function loadCorpus(dir) {
+export function loadCorpus(dir, options = {}) {
+  const stateDir = options.stateDir ? String(options.stateDir) : dir
   const canon = existsSync(join(dir, 'canon.md')) ? readFileSync(join(dir, 'canon.md'), 'utf8') : ''
   const entities = []
   const events = []
@@ -53,7 +55,7 @@ export function loadCorpus(dir) {
   if (!Array.isArray(rogue)) throw new Error('[ark-lore] rogue.json 必须是剧情数组')
   stories.push(...rogue)
 
-  const dynamic = readJson(join(dir, 'dynamic.json'), {})
+  const dynamic = readJson(join(stateDir, 'dynamic.json'), {})
   if (dynamic && typeof dynamic === 'object') {
     if (Array.isArray(dynamic.memes)) memes.push(...dynamic.memes)
     if (Array.isArray(dynamic.stories)) stories.push(...dynamic.stories)
@@ -63,7 +65,7 @@ export function loadCorpus(dir) {
   const chapters = chaptersDoc?.chapters && typeof chaptersDoc.chapters === 'object' ? chaptersDoc.chapters : chaptersDoc
   const manifest = readJson(join(dir, 'manifest.json'), {})
 
-  const corrections = readJson(join(dir, 'corrections.json'), {})
+  const corrections = readJson(join(stateDir, 'corrections.json'), {})
   if (corrections && typeof corrections === 'object' && !Array.isArray(corrections)) {
     const applyCorrections = (rows) => {
       for (const row of rows) {

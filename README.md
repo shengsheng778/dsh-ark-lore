@@ -32,19 +32,21 @@ dsh-ark-lore/
 
 ## 装到 DSH
 
-要求：DSH 0.2.x，Node 20 以上。插件没有 npm 依赖，不用联网。
+要求：DSH 0.2.x，Node 20 以上。插件没有 npm 依赖。本地查询不用联网；`ark_web` 要连 prts.wiki 和 fastly.jsdelivr.net。
+
+`dsh-ark-lore-0.11.3.tgz` 用 `npm pack` 在插件目录里打出来；别人拿 zip 的话，解压后按「本地目录」装。
 
 **桌面端（推荐）**
 
 1. 打开「插件」，右上角「＋ 添加插件」。
-2. 来源选「本地目录」，指向解压后的 `dsh-ark-lore` 文件夹；或者来源选「本地 .tgz」，指向 `dsh-ark-lore-0.11.2.tgz`。
+2. 来源选「本地目录」，指向解压后的 `dsh-ark-lore` 文件夹；或者来源选「本地 .tgz」，指向 `dsh-ark-lore-0.11.3.tgz`。
 3. 装完启用，重启一次 DSH（换新模块要重启）。
 4. 新建会话，问一句「龙门后来怎么样了」，模型应该会先调 `ark_find`。
 
 **命令行**
 
 ```bash
-dsh plugin --profile <你的 profile> add /绝对路径/dsh-ark-lore-0.11.2.tgz
+dsh plugin --profile <你的 profile> add /绝对路径/dsh-ark-lore-0.11.3.tgz
 ```
 
 Web profile 可以直接加；Electron 桌面的 `desktop` profile 由应用管理，用界面装，别用命令行。
@@ -80,6 +82,13 @@ node 脚本/query.mjs read op.char_500_noirc records
 node 脚本/query.mjs read story.obt.main.level_main_01-01_beg summary
 ```
 
+## 配置
+
+两个可选项，都不填也能用：
+
+- `dataDir`：换一套数据目录，默认用插件自带的 `数据/`。
+- `stateDir`：`ark_web` 写修正、收新梗、拉新剧情时存到哪。不填就写回 `数据/` 里的 `corrections.json` / `dynamic.json`，插件一更新就会被覆盖；想长期留着就指到插件外面的目录，例如 `~/.dsh/ark-lore`。
+
 ## 时间线可视化
 
 ```bash
@@ -113,7 +122,7 @@ node 脚本/visualize.mjs --out timeline.html
 ```
 
 `type`：`nation` / `city` / `org` / `person`。
-`knowledge`：`public` / `rumor` / `rhodes` / `seen`，决定角色该不该装懂。
+`knowledge`：`public` / `rumor` / `rhodes` / `seen`，决定角色该不该装懂。自带数据按一个龙门本地人的视角标注，换成别的角色可以按需改。
 `confidence`：`high` / `medium` / `low` / `pending`。
 
 **加一个事件**：往 `数据/events.json` 里追加：
@@ -167,7 +176,7 @@ node --test 测试/corpus.test.mjs 测试/plugin.test.mjs
 
 ## 边界
 
-- 自带的是世界观骨架 + 事件时间线，不是全量剧情原文。要某一章的逐句细节，按 `imports` 格式接 `Kengxxiao/ArknightsGameData` 的剧情文本。
+- 主线、密录、活动、肉鸽剧情自带原文；游戏后来出的新活动用 `ark_web action=sync_stories` 拉。
 - 时间线停在 1099 年末；再往后没写。
 - 梗库是社区口传整理，不是官方设定；有争议的条目带 medium 置信。
 - 数据里的年份有推定成分，标注在 `confidence` 和 `precision` 里；别把「约」当「准」。
