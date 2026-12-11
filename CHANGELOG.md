@@ -1,5 +1,9 @@
 # 更新记录
 
+## 1.1.1
+
+- 加 `mcpName` 和 `server.json`，可以登记到官方 MCP Registry（registry.modelcontextprotocol.io）。功能没变。
+
 ## 1.1.0
 
 - 干员技能：`ark_read <干员> view=skills` 查特性、天赋、潜能、技能（7 级和专精 3）、模组；阿米娅的近卫、医疗形态分开列。

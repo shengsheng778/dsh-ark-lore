@@ -1,6 +1,7 @@
 {
   "name": "dsh-ark-lore",
-  "version": "1.1.0",
+  "version": "1.1.1",
+  "mcpName": "io.github.shengsheng778/ark-lore",
   "description": "Arknights lore memory for AI agents: faction files, alias routing, in-world timeline, story and operator-record lookup. Works as a DeepSeek Harness plugin and as an MCP server (Claude, Cursor, etc.).",
   "type": "module",
   "main": "./index.js",
