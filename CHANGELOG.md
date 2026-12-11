@@ -1,5 +1,14 @@
 # 更新记录
 
+## 未发布
+
+不开 AI 也能用了。
+
+- 新增命令行 `ark-lore`：`find`、`read`、`timeline`、`around`、`canon`、`stats` 查设定，`fetch` 下载原文；`--json` 输出结构化结果。
+- 新增网页版：`ark-lore web` 生成一个自带数据的 `index.html`，双击就能开；搜索和 `ark_find` 是同一套逻辑；深浅两档，手机能看。默认不含游戏原文，可以挂 GitHub Pages（附 `.github/workflows/pages.yml`，手动触发）；`--with-text` 生成带本机原文的自用版。
+- 新增数据导出：`ark-lore export` 导出实体、事件、梗、剧情目录（JSON / CSV / JSONL），默认不含原文；`--with-text` 连本机原文一起导出自用。
+- 当代码库用：补了 `docs/API.md` 和 TypeScript 类型 `index.d.ts`；新增 `dsh-ark-lore/dataset`、`dsh-ark-lore/web`、`dsh-ark-lore/cli` 三个导入路径。
+
 ## 1.0.0
 
 正式版。

@@ -48,6 +48,20 @@ claude mcp add ark-lore -- npx -y dsh-ark-lore
 
 Add `"--state", "/some/dir"` to `args` (or set `ARK_LORE_STATE`) to change where data is stored. Before reading stories, run `ark_web action=fetch_text` once, or `npx -p dsh-ark-lore ark-lore-fetch-text`.
 
+## Without an AI client
+
+Node 20+ is enough.
+
+```bash
+npx -p dsh-ark-lore ark-lore Lungmen          # search (default command)
+npx -p dsh-ark-lore ark-lore read longmen full
+npx -p dsh-ark-lore ark-lore fetch            # download story/record text to your machine
+npx -p dsh-ark-lore ark-lore web              # build a single-file web viewer (./ark-lore-web)
+npx -p dsh-ark-lore ark-lore export           # export entities/events/memes/story index as JSON, CSV, JSONL
+```
+
+`web` and `export` leave out game text unless you pass `--with-text`; those copies are for personal use only. As a library: `import { createArkLore } from 'dsh-ark-lore'`, see [docs/API.md](docs/API.md) (Chinese) and `index.d.ts`.
+
 ## Config
 
 Both optional:

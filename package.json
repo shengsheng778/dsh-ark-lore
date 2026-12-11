@@ -4,26 +4,37 @@
   "description": "Arknights lore memory for AI agents: faction files, alias routing, in-world timeline, story and operator-record lookup. Works as a DeepSeek Harness plugin and as an MCP server (Claude, Cursor, etc.).",
   "type": "module",
   "main": "./index.js",
+  "types": "./index.d.ts",
   "exports": {
-    ".": "./index.js",
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
     "./语言/*.json": "./语言/*.json",
     "./icon": "./icon.svg",
-    "./mcp": "./源码/mcp.js"
+    "./mcp": "./源码/mcp.js",
+    "./dataset": "./源码/dataset.js",
+    "./web": "./源码/web.js",
+    "./cli": "./源码/cli.js"
   },
   "bin": {
     "dsh-ark-lore": "./mcp.js",
     "ark-lore-mcp": "./mcp.js",
-    "ark-lore-fetch-text": "./脚本/fetch-text.mjs"
+    "ark-lore-fetch-text": "./脚本/fetch-text.mjs",
+    "ark-lore": "./cli.js"
   },
   "files": [
     "index.js",
     "CHANGELOG.md",
     "mcp.js",
+    "cli.js",
+    "index.d.ts",
     "源码",
     "数据",
     "技能",
     "脚本",
     "语言",
+    "网页",
     "icon.svg",
     "cordis.patch.yml",
     "README.md",
@@ -44,7 +55,9 @@
     "mcp",
     "mcp-server",
     "claude",
-    "cursor"
+    "cursor",
+    "cli",
+    "dataset"
   ],
   "license": "MIT",
   "author": "shengsheng778",
