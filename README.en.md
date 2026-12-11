@@ -1,6 +1,6 @@
 ﻿# dsh-ark-lore
 
-Arknights lore memory for DeepSeek Harness. Faction files, alias routing, an in-world timeline, operator records, community memes, a full story archive, and on-demand PRTS lookup.
+Arknights lore memory for AI agents: a DeepSeek Harness plugin that also runs as an MCP server for Claude, Cursor and other MCP clients. Faction files, alias routing, an in-world timeline, operator records, community memes, a full story archive, and on-demand PRTS lookup.
 
 ## What is inside
 
@@ -21,10 +21,32 @@ dsh plugin add github:shengsheng778/dsh-ark-lore
 From a local tarball (run `npm pack` in the plugin folder first):
 
 ```sh
-dsh plugin add /absolute/path/dsh-ark-lore-0.11.4.tgz
+dsh plugin add /absolute/path/dsh-ark-lore-1.0.0.tgz
 ```
 
 On the desktop app, use Plugins → Add plugin → Local folder / Local .tgz instead; the `desktop` profile is managed by the app.
+
+## Use it outside DSH (MCP)
+
+Any MCP client works: Claude Desktop, Claude Code, Cursor, Cherry Studio and others. Same four tools; usage rules are sent as server instructions. Needs Node 20+.
+
+Claude Desktop / Cursor (`claude_desktop_config.json` or `~/.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "ark-lore": { "command": "npx", "args": ["-y", "dsh-ark-lore"] }
+  }
+}
+```
+
+Claude Code:
+
+```sh
+claude mcp add ark-lore -- npx -y dsh-ark-lore
+```
+
+Add `"--state", "/some/dir"` to `args` (or set `ARK_LORE_STATE`) to change where data is stored. Before reading stories, run `ark_web action=fetch_text` once, or `npx -p dsh-ark-lore ark-lore-fetch-text`.
 
 ## Config
 
