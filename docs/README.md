@@ -48,6 +48,8 @@ DSH 桌面端用界面装，见下方[装到 DSH](#装到-dsh)。装好后让 AI
 dsh-ark-lore/
 ├─ index.js              DSH 插件入口（注册工具和技能）
 ├─ mcp.js                MCP 入口（Claude、Cursor 等）
+├─ cli.js                命令行入口（ark-lore）
+├─ index.d.ts            TypeScript 类型
 ├─ cordis.patch.yml      插进 profile 的补丁
 ├─ 使用说明书.md         使用说明（中文）
 ├─ 源码/                  检索、时间线、格式
@@ -59,6 +61,7 @@ dsh-ark-lore/
 │  ├─ text-index.json    剧情和干员档案的目录（不含原文）
 │  └─ 导入/           批量导入：PRTS 年表、干员档案
 ├─ 技能/ark-lore/      行为规则（模型按需加载）
+├─ 网页/                  网页版模板（ark-lore web 生成）
 ├─ 脚本/fetch-text.mjs 一次下载全部原文
 ├─ 脚本/lint.mjs      数据检查
 ├─ 脚本/query.mjs     命令行查询
@@ -120,6 +123,60 @@ claude mcp add ark-lore -- npx -y dsh-ark-lore
 ```
 
 想换存储位置，在 `args` 后面加 `"--state", "/你的/目录"`，或者设环境变量 `ARK_LORE_STATE`。和 DSH 共用默认的 `~/.dsh/ark-lore`，原文下载一次两边都能用。第一次读剧情前，让模型跑一次 `ark_web action=fetch_text`，或者跑 `npx -p dsh-ark-lore ark-lore-fetch-text` 一次拉完。
+
+## 不开 AI 也能用
+
+装了 Node 20 以上就行，不用装 DSH，也不用接 MCP。
+
+**命令行**
+
+```bash
+npm i -g dsh-ark-lore        # 装一次；不想全局装，就把下面的 ark-lore 换成 npx -p dsh-ark-lore ark-lore
+
+ark-lore 黑角                 # 不写命令就是搜
+ark-lore read 龙门 full       # 读一条：summary / full / context / records
+ark-lore timeline 1097 1098 龙门
+ark-lore around <事件id>
+ark-lore fetch               # 下载剧情台词和干员档案原文（要联网，约一分钟）
+ark-lore stats               # 数据量、原文下载了多少
+ark-lore help                # 全部用法
+```
+
+`find`、`read`、`stats` 加 `--json` 输出结构化结果，方便接脚本。
+
+**网页版**
+
+```bash
+ark-lore web                 # 生成 ./ark-lore-web/index.html，双击就能开
+ark-lore web --with-text     # 带上本机已下载的原文（只给自己看，别上传）
+```
+
+顶部搜索，左边分类（干员·人物、势力·地区、概念、时间线、剧情、梗），右边详情卡，档案和相关事件分页签；手机也能看。搜索和 `ark_find` 是同一套逻辑。
+
+不带 `--with-text` 生成的网页只有插件自带内容和剧情目录，可以直接挂到 GitHub Pages（仓库里有现成的 `.github/workflows/pages.yml`，在 Settings → Pages 把 Source 选成「GitHub Actions」后手动跑一次）。
+
+**导出数据集**
+
+```bash
+ark-lore export                      # 导出到 ./ark-lore-export
+ark-lore export 目录 --format csv     # 只要表格；可选 json、csv、jsonl、all
+ark-lore export --with-text          # 连本机已下载的原文一起导出（只供自用）
+```
+
+导出实体、事件、梗、剧情目录四张表：`*.csv` Excel 直接打开（多值字段用 `|` 分隔），`*.jsonl` 一行一条方便灌数据库或做向量库，`ark-lore.json` 是全部内容一个文件。默认不含游戏原文。
+
+**当代码库用**
+
+```js
+import { createArkLore } from 'dsh-ark-lore'
+
+const { corpus } = createArkLore()
+corpus.find('黑角').rows          // [{ kind, id, name, score, line }]
+corpus.read('longmen', 'full')    // 排好版的设定卡
+corpus.timeline({ from: '1097', to: '1097-02' })
+```
+
+完整说明（原始数据字段、接自己的 AI 框架、导出和网页的函数）见 [docs/API.md](docs/API.md)，自带 TypeScript 类型。
 
 ## 四个工具
 
