@@ -26,10 +26,12 @@ DSH 桌面端用界面装，见下方[装到 DSH](#装到-dsh)。装好后让 AI
 
 ## 功能速览
 
-- **按需取，不占上下文**：常驻只有四个工具定义，约三百多 token；查一次几百到一千多字，有硬上限。
+- **按需取，不占上下文**：常驻只有七个工具定义，三四千 token；查一次几百到一千多字，有硬上限。
 - **503 个实体 + 607 个事件**：国家、城市、组织、人物、概念，事件从 1002 年铺到 1099 年，全按泰拉历排，问「后来怎么样了」能顺着时间线往下说。
 - **剧情和档案**：2326 段剧情（主线、密录、活动、肉鸽）和 423 名干员、3658 段档案，按标题、章节、别名就能搜到，原文装好后一键下载。
 - **70 条社区梗**：单独成库，不混进正史，不参与时间线。
+- **多语言对照和方言配音**：同一句台词、档案、技能并排看简中、英文、日文、韩文原文；查干员有哪些配音语种、谁配的，陈、诗怀雅、年、夕等 24 个干员的中文方言配音台词也能和普通话版对着看。
+- **新活动追更**：游戏一更新，拉新剧情进库，出一份「本期新增活动、人物、敌人」摘要，可以挂定时任务每天自动跑。
 - **库里没有就上 PRTS 查**：`ark_web` 搜 PRTS、读页面，核实后把修正写进本地，下次直接生效；游戏出新活动也能同步。
 - **数据和代码分家**：纯 JSON/Markdown，加势力、加事件不用碰代码；自带数据检查和测试。
 - **时间线可视化**：一条命令生成单文件 HTML，按年份翻、按势力筛。
@@ -96,12 +98,12 @@ Web profile 可以直接加；Electron 桌面的 `desktop` profile 由应用管�
 **装完怎么确认**
 
 - 插件列表里有「方舟记忆库」。
-- 会话里能看到 `ark_find` / `ark_read` / `ark_timeline` / `ark_relations` / `ark_compare` / `ark_web` 六个工具。
+- 会话里能看到 `ark_find` / `ark_read` / `ark_timeline` / `ark_relations` / `ark_compare` / `ark_lang` / `ark_web` 七个工具。
 - 问「整合运动跟龙门什么关系」，回答里应该带出 1097 年 1 月那次进攻，而不是泛泛而谈。
 
 ## 在 Claude、Cursor 等软件里用（MCP）
 
-除了 DSH，凡是支持 MCP 的软件都能用：Claude Desktop、Claude Code、Cursor、Cherry Studio 等。六个工具和 DSH 里一模一样，使用规矩写在服务说明里。要求 Node 20 以上。
+除了 DSH，凡是支持 MCP 的软件都能用：Claude Desktop、Claude Code、Cursor、Cherry Studio 等。七个工具和 DSH 里一模一样，使用规矩写在服务说明里。要求 Node 20 以上。
 
 **Claude Desktop / Cursor / Cherry Studio**：在 MCP 配置里加一段（Claude Desktop 是 `claude_desktop_config.json`，Cursor 是 `~/.cursor/mcp.json`）：
 
@@ -205,7 +207,7 @@ corpus.timeline({ from: '1097', to: '1097-02' })
 
 完整说明（原始数据字段、接自己的 AI 框架、导出和网页的函数）见 [docs/API.md](docs/API.md)，自带 TypeScript 类型。
 
-## 六个工具
+## 七个工具
 
 | 工具 | 干什么 | 一次大概多少字 |
 | --- | --- | --- |
@@ -214,9 +216,10 @@ corpus.timeline({ from: '1097', to: '1097-02' })
 | `ark_timeline(from?, to?, around?, faction?, limit?)` | 按泰拉历列事件；`around` 看某个事件前后 | 300-1000 |
 | `ark_relations(id, with?, type?, limit?)` | 关系网：所属、出身（档案）、同一事件、剧情同场、档案/语音/设定卡里互相提到，每条带出处；`with` 查两人之间（直接关系的证据、共同关联、最短牵连） | 400-2400 |
 | `ark_compare(id, topic?, source?, limit?)` | 考据对照：同一人物、事件或关键词在设定卡、时间线、本人档案、别人的档案、剧情（按篇章）、语音里的说法放一起，标出档案字段/年龄说法不一和「登场前就被提到」的伏笔候选；`topic` 缩小话题 | 800-3200 |
-| `ark_web(action, query?, title?, url?, id?, fields?, source?)` | 连 PRTS 搜索/读页面；核实后把修正写进 `corrections.json`；下载剧情和档案原文 | 400-6000 |
+| `ark_lang(id?, view?, langs?, title?, query?)` | 多语言对照：干员语音/档案/技能或一段剧情，并排看简中、英文、日文、韩文；`view=cv` 查配音语种和声优，`langs=方言` 看中文方言配音台词 | 500-3200 |
+| `ark_web(action, query?, title?, url?, id?, fields?, source?)` | 连 PRTS 搜索/读页面；核实后把修正写进 `corrections.json`；下载剧情和档案原文；`updates` 查游戏更新、出新增摘要 | 400-6000 |
 
-`ark_web` 是给“库里没有/过时/对不上”兜底的：`search` 搜 PRTS，`read` 读页面，`fix` 写修正，`learn_meme` 收新梗，`fetch_text` 下载剧情和档案原文，`sync_stories` 从游戏数据拉新活动剧情。`fix`/`learn_meme` 必须带 `source` 或 `url`，只改实体、事件、梗的已知字段，不碰剧情原文。这些都写到 `stateDir`（默认 `~/.dsh/ark-lore`）：修正在 `corrections.json`，新梗和新剧情在 `dynamic.json`，下载的原文在 `text/`，下次启动继续生效，插件更新也不会冲掉。
+`ark_web` 是给“库里没有/过时/对不上”兜底的：`search` 搜 PRTS，`read` 读页面，`fix` 写修正，`learn_meme` 收新梗，`fetch_text` 下载剧情和档案原文，`sync_stories` 从游戏数据拉新活动剧情，`updates` 查游戏数据有没有更新并出新增摘要（见下方[新活动追更](#新活动追更)）。`fix`/`learn_meme` 必须带 `source` 或 `url`，只改实体、事件、梗的已知字段，不碰剧情原文。这些都写到 `stateDir`（默认 `~/.dsh/ark-lore`）：修正在 `corrections.json`，新梗和新剧情在 `dynamic.json`，下载的原文在 `text/`，下次启动继续生效，插件更新也不会冲掉。
 
 梗库单独放在 `数据/memes.json`，现在 70 条，和实体/事件分开。`ark_find` 的 `kind` 可以传 `meme` 只查梗；梗卡不参与时间线，也不会混进事件搜索结果。
 
@@ -244,12 +247,40 @@ node 脚本/query.mjs read story.obt.main.level_main_01-01_beg summary
 
 阿米娅这种有异格形态的，`view=skills` 和 `view=voice` 会把术师、近卫、医疗三个形态分开列。
 
+### 多语言对照和配音语种（含方言）
+
+`ark_lang` 把国服简中和国际服英文、日服、韩服的原文并排放。各服原文同样不随包，第一次用某个服时按需下载（一个服的全部表要下几十 MB，精简后存下来 6-7MB，在 `text/lang/<服>/`），之后走本地。
+
+- 语音：`ark_lang id=陈 langs=ja,en`，按游戏里的语音编号逐条对齐；`title=交谈1` 只看某几条。
+- 档案：`view=records`，按段对齐；`title=档案资料一` 只看一段。
+- 技能：`view=skills`，特性、天赋、每个技能的最高等级描述。
+- 剧情：`id=<剧情id>` 看开头，`id=<剧情id>#<句号>` 看那句前后，`view=full` 看全文。
+- 反查：不给 id 只给 `query`，在各服语音里搜原句，比如拿英文台词查中文原句。
+- 名字：中外文都认，`Ch'en`、`チェン`、`첸` 都能找到陈。
+- 配音语种：`view=cv` 列这个干员有哪些语种、各是谁配的（普通话、方言、日、韩、英，以及意大利语、俄语、德语等个性化配音和联动配音）。外服数据里声优写法不一样时会一并标出。
+- 方言：`langs=方言` 把方言配音的台词和普通话版逐条对着列。不给 id、`view=cv query=方言` 列出全部 24 个有方言配音的干员；`query=<声优名>` 查某位声优配了谁。
+
+对不齐的地方会直接说：外服进度落后国服，新干员、新剧情可能还没上（会写「国际服还没上这段剧情」）；剧情句数对不上时按顺序硬排并提示可能错位。游戏数据只写「中文-方言」，不写是哪种方言；台词里粤语用字多的会提示「像是粤语」，其余照实写「没写」。繁中（台服）没找到公开的游戏数据，暂不支持。
+
+想一次拉完各服数据：`node 脚本/fetch-text.mjs --langs all`（或 `--langs ja,en`）。
+
+### 新活动追更
+
+`ark_web action=updates` 查游戏数据的版本号；变了就列出这期新增的活动和剧情（带开放日期和一句简介）、新干员、新敌人，顺手把新剧情拉进库、刷新干员和敌人数据。摘要存到 `stateDir/updates/<日期>-<版本>.md`，`offline=true` 不联网只看上次的摘要。第一次跑跟库里已有的数据比。
+
+想让它自己跑，三种办法任选：
+
+- 插件配置里打开 `autoUpdate`：启动时距上次检查超过一天，就在后台查一次。MCP 用 `--auto-update` 参数或环境变量 `ARK_LORE_AUTO_UPDATE=1`。
+- 挂定时任务：`npx -p dsh-ark-lore ark-lore-update`（或 `node 脚本/check-update.mjs`），Windows 任务计划程序、cron 每天跑一次就行。`--no-sync` 只出摘要不拉剧情，`--force` 版本没变也重新比。
+- 想起来就让 AI 跑一次 `ark_web action=updates`。
+
 ## 配置
 
-两个可选项，都不填也能用：
+几个可选项，都不填也能用：
 
 - `dataDir`：换一套数据目录，默认用插件自带的 `数据/`。
 - `stateDir`：修正、新梗、新剧情和下载的原文存到哪，默认 `~/.dsh/ark-lore`，支持 `~`。老版本存在 `数据/` 里的 `corrections.json` / `dynamic.json`，第一次启动会自动复制过去（原文件不删）。
+- `autoUpdate`：设成 `true` 就在启动时自动追更（距上次检查超过 `autoUpdateHours` 小时，默认 20），默认关。
 
 ## 时间线可视化
 
@@ -337,7 +368,7 @@ ARK_LORE_STATE=/tmp/ark-lore node --test 测试/*.mjs
 
 ## 上下文开销
 
-- 常驻的只有六个工具的定义（中英双语描述）和一句技能描述，约两千多 token。
+- 常驻的只有七个工具的定义（中英双语描述）和一句技能描述，约三四千 token。
 - 真查的时候一次几百到一千多字，有硬上限。
 - 不查就等于不在。对比「每次把世界观整本读一遍」，差两个数量级。
 

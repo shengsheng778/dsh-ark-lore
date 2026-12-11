@@ -26,10 +26,10 @@ async function connect(t) {
   return client
 }
 
-test('MCP：列出四个工具，带使用说明', async (t) => {
+test('MCP：列出五个工具，带使用说明', async (t) => {
   const client = await connect(t)
   const { tools } = await client.listTools()
-  assert.deepEqual(tools.map((tool) => tool.name).sort(), ['ark_compare', 'ark_find', 'ark_read', 'ark_relations', 'ark_timeline', 'ark_web'])
+  assert.deepEqual(tools.map((tool) => tool.name).sort(), ['ark_compare', 'ark_find', 'ark_lang', 'ark_read', 'ark_relations', 'ark_timeline', 'ark_web'])
   const find = tools.find((tool) => tool.name === 'ark_find')
   assert.equal(find.inputSchema.type, 'object')
   assert.deepEqual(find.inputSchema.required, ['query'])
@@ -66,7 +66,7 @@ test('MCP：命令行入口走 stdio 能连上', async (t) => {
   t.after(() => client.close())
   assert.equal(client.getServerVersion().name, 'ark-lore')
   const { tools } = await client.listTools()
-  assert.equal(tools.length, 6)
+  assert.equal(tools.length, 7)
   const found = await client.callTool({ name: 'ark_find', arguments: { query: '龙门' } })
   assert.match(found.content[0].text, /龙门/)
 })

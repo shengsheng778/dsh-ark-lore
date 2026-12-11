@@ -20,6 +20,10 @@
 - 新增每日一档：`ark-lore daily` 按日期挑冷门档案、语音、剧情台词或泰拉设定，出发群文案、小红书文案和 1080×1440 图片卡（SVG）；`--days`、`--out` 批量。只生成，不自动发布。
 - 网页版加「玩法」页（右上角 Play）：剧情问答、每日一档（可下载 PNG 图片卡）、人设卡。
 - 当代码库用：补了 `docs/API.md` 和 TypeScript 类型 `index.d.ts`；新增 `dsh-ark-lore/dataset`、`dsh-ark-lore/web`、`dsh-ark-lore/cli` 三个导入路径。
+- 多语言对照：新工具 `ark_lang`，干员语音、档案、技能和剧情台词并排看简中、英文（国际服）、日文、韩文原文，外文名也能认（Ch'en、チェン）；不给 id 给 `query` 能拿外文台词反查中文。各服原文第一次用时下载到 `stateDir/text/lang/`，`fetch-text.mjs --langs all` 一次拉完。繁中（台服）没有公开数据源，暂不支持。
+- 配音语种：`ark_lang view=cv` 列干员的配音语种和声优，含中文方言、意大利语、俄语等个性化配音和联动配音；`langs=方言` 把方言配音台词和普通话版对着看，`view=cv query=方言` 列出全部方言配音干员，`query=<声优>` 查声优配了谁。
+- `ark_read view=voice` 不再把方言等语种配音算成皮肤语音。
+- 新活动追更：`ark_web action=updates` 查游戏数据版本，有更新就出「本期新增活动、干员、敌人」摘要（存到 `stateDir/updates/`），并把新剧情拉进库、刷新干员和敌人数据。新配置 `autoUpdate`（MCP 用 `--auto-update`）启动时自动查；新命令 `ark-lore-update` 适合挂定时任务。
 
 ## 1.0.0
 

@@ -86,7 +86,7 @@ npx -p dsh-ark-lore ark-lore fetch
 
 ## 工具：接到你自己的 AI 框架
 
-`tools` 是六个工具（`ark_find`、`ark_read`、`ark_timeline`、`ark_relations`、`ark_compare`、`ark_web`），格式通用：
+`tools` 是七个工具（`ark_find`、`ark_read`、`ark_timeline`、`ark_relations`、`ark_compare`、`ark_lang`、`ark_web`），格式通用：
 
 ```js
 { name, description, parameters /* JSON Schema */, execute(args) /* → Promise<{ text }> */ }
@@ -102,7 +102,7 @@ const tool = tools.find((t) => t.name === call.name)
 const { text } = await tool.execute(JSON.parse(call.arguments))
 ```
 
-`ark_web` 会联网、会写 `stateDir`，不想让模型用可以过滤掉。
+`ark_web` 会联网、会写 `stateDir`；`ark_lang` 第一次用某个外服语种时会联网下载原文。不想让模型联网可以把它们过滤掉。
 
 ## 其他入口
 
