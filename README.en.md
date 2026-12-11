@@ -5,8 +5,9 @@ Arknights lore memory for DeepSeek Harness. Faction files, alias routing, an in-
 ## What is inside
 
 - 503 entities, 607 events, 70 community memes
-- 423 operator records, 3,658 sections
-- 2,326 story segments, 378,860 lines (main story, operator records, events, roguelike endings/IF lines)
+- An index of 423 operator records and 2,326 story segments (main story, operator records, events, roguelike endings/IF lines)
+
+Story scripts and operator record text are not bundled. After installing, run `ark_web action=fetch_text` (or `node 脚本/fetch-text.mjs` in the plugin folder) once to download them from Kengxxiao/ArknightsGameData to your own machine.
 - Terra-calendar timeline from 1002 to 1099
 
 ## Install
@@ -30,16 +31,16 @@ On the desktop app, use Plugins → Add plugin → Local folder / Local .tgz ins
 Both optional:
 
 - `dataDir`: use another data directory instead of the bundled `数据/`.
-- `stateDir`: where `ark_web` saves corrections, learned memes and synced stories. Defaults to the bundled `数据/`, which a plugin update overwrites; point it outside the plugin (e.g. `~/.dsh/ark-lore`) to keep them.
+- `stateDir`: where corrections, learned memes, synced stories and downloaded text are saved. Defaults to `~/.dsh/ark-lore`, outside the plugin, so updates don't wipe it. Files left in `数据/` by older versions are copied there on first start.
 
-`ark_web` needs network access to prts.wiki and fastly.jsdelivr.net; everything else works offline.
+`ark_web` and the text download need network access to prts.wiki and fastly.jsdelivr.net (falls back to raw.githubusercontent.com); everything else works offline.
 
 ## Tools
 
 - `ark_find` — find an entity, event, meme, or story by name or fuzzy phrase
 - `ark_read` — read a card, operator record, or story; `summary`, `full`, `context`, `records`
 - `ark_timeline` — browse events by Terra year, around an event, or by faction
-- `ark_web` — search/read PRTS, apply corrections, learn a new meme, or sync new game stories
+- `ark_web` — search/read PRTS, apply corrections, learn a new meme, download story/record text (`fetch_text`), or sync new game stories
 
 ## Feedback
 

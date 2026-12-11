@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { Corpus } from './corpus.js'
+import { readTextCache } from './fulltext.js'
 
 function readJson(file, fallback) {
   if (!existsSync(file)) return fallback
@@ -55,6 +56,20 @@ export function loadCorpus(dir, options = {}) {
   if (!Array.isArray(rogue)) throw new Error('[ark-lore] rogue.json 必须是剧情数组')
   stories.push(...rogue)
 
+  // 原文不随包分发：text-index.json 只有目录，下载回来的原文在 stateDir/text/
+  const textIndex = readJson(join(dir, 'text-index.json'), {})
+  const cache = readTextCache(stateDir)
+  Object.assign(records, cache.records)
+  const cachedLines = new Map(cache.stories.filter((row) => row?.id).map((row) => [row.id, row.lines]))
+  const known = new Set(stories.map((row) => row?.id))
+  for (const row of Array.isArray(textIndex.stories) ? textIndex.stories : []) {
+    if (!row?.id || known.has(row.id)) continue
+    known.add(row.id)
+    const lines = cachedLines.get(row.id)
+    stories.push(Array.isArray(lines) && lines.length ? { ...row, lines } : { ...row, lines: [], pending: true })
+  }
+  const pendingRecords = (Array.isArray(textIndex.records) ? textIndex.records : []).filter((id) => !records[id])
+
   const dynamic = readJson(join(stateDir, 'dynamic.json'), {})
   if (dynamic && typeof dynamic === 'object') {
     if (Array.isArray(dynamic.memes)) memes.push(...dynamic.memes)
@@ -94,5 +109,5 @@ export function loadCorpus(dir, options = {}) {
     }
   }
 
-  return new Corpus({ canon, entities, events, memes, records, stories, chapters, manifest })
+  return new Corpus({ canon, entities, events, memes, records, stories, chapters, manifest, pendingRecords })
 }

@@ -2,7 +2,7 @@
 
 给 DeepSeek Harness（DSH）用的《明日方舟》世界观记忆插件。不是把整本设定塞进提示词，而是拆成势力小文件，模型要用的时候按 id 取，一次只拿需要的那一段。
 
-核心包自带：一篇《泰拉世界观总览》、503 个实体、607 个事件、70 条社区梗、423 名干员共 3658 段档案、2326 段剧情（427 主线 + 399 密录 + 1233 活动 + 267 肉鸽）共 378860 句、一张泰拉常识卡。实体覆盖国家、城市、组织、人物、概念；事件从 1002 年铺到 1099 年，全部按泰拉历排。数据是纯 JSON/Markdown，跟插件代码分家，改数据不用碰代码。
+插件自带：一篇《泰拉世界观总览》、503 个实体、607 个事件、70 条社区梗、一张泰拉常识卡，以及 2326 段剧情（427 主线 + 399 密录 + 1233 活动 + 267 肉鸽）和 423 名干员档案的目录。剧情台词和档案原文不随插件分发，装好后用 `ark_web action=fetch_text` 从游戏数据拉到你自己电脑上（约 38 万句、3658 段档案）。实体覆盖国家、城市、组织、人物、概念；事件从 1002 年铺到 1099 年，全部按泰拉历排。数据是纯 JSON/Markdown，跟插件代码分家，改数据不用碰代码。
 
 有问题请到 GitHub 提交 Issue：[shengsheng778/dsh-ark-lore/issues](https://github.com/shengsheng778/dsh-ark-lore/issues)。装测试版、报错、提数据修正都走这里。
 
@@ -19,20 +19,19 @@ dsh-ark-lore/
 │  ├─ 势力/*.json    按势力分的实体文件
 │  ├─ events.json        人工整理的事件卡（泰拉历）
 │  ├─ memes.json         社区梗（不参与时间线）
-│  ├─ records.json       干员档案（按实体 id 挂）
-│  ├─ stories.json       主线/密录/活动剧情
-│  ├─ rogue.json         肉鸽结局/IF 线
+│  ├─ text-index.json    剧情和干员档案的目录（不含原文）
 │  └─ 导入/           批量导入：PRTS 年表、干员档案
 ├─ 技能/ark-lore/      行为规则（模型按需加载）
+├─ 脚本/fetch-text.mjs 一次下载全部原文
 ├─ 脚本/lint.mjs      数据检查
 ├─ 脚本/query.mjs     命令行查询
 ├─ 脚本/visualize.mjs 生成时间线 HTML
-└─ 测试/                 40 条测试
+└─ 测试/                 50 条测试
 ```
 
 ## 装到 DSH
 
-要求：DSH 0.2.x，Node 20 以上。插件没有 npm 依赖。本地查询不用联网；`ark_web` 要连 prts.wiki 和 fastly.jsdelivr.net。
+要求：DSH 0.2.x，Node 20 以上。插件没有 npm 依赖。本地查询不用联网；`ark_web` 要连 prts.wiki 和 fastly.jsdelivr.net（连不上会换 raw.githubusercontent.com）。
 
 `dsh-ark-lore-0.11.4.tgz` 用 `npm pack` 在插件目录里打出来；别人拿 zip 的话，解压后按「本地目录」装。
 
@@ -42,6 +41,7 @@ dsh-ark-lore/
 2. 来源选「本地目录」，指向解压后的 `dsh-ark-lore` 文件夹；或者来源选「本地 .tgz」，指向 `dsh-ark-lore-0.11.4.tgz`。
 3. 装完启用，重启一次 DSH（换新模块要重启）。
 4. 新建会话，问一句「龙门后来怎么样了」，模型应该会先调 `ark_find`。
+5. 想读剧情台词和干员档案，先让模型跑一次 `ark_web action=fetch_text`（每次拉 400 段，跑几次就齐了）；或者在插件目录里跑 `node 脚本/fetch-text.mjs`，一次拉完，大概一分钟。
 
 **命令行**
 
@@ -64,19 +64,19 @@ Web profile 可以直接加；Electron 桌面的 `desktop` profile 由应用管�
 | `ark_find(query, kind?)` | 按名字、别名、关键词找实体、事件或梗，返回候选 id | 200-600 |
 | `ark_read(id, view?, maxChars?)` | 读设定卡、事件卡、梗卡、干员档案或剧情；`summary` 只给摘要/前几句，`full` 给正文/全台词，`context` 连带前后时间线，`records` 只读档案 | 300-6000 |
 | `ark_timeline(from?, to?, around?, faction?, limit?)` | 按泰拉历列事件；`around` 看某个事件前后 | 300-1000 |
-| `ark_web(action, query?, title?, url?, id?, fields?, source?)` | 连 PRTS 搜索/读页面；核实后把修正写进 `corrections.json` | 400-6000 |
+| `ark_web(action, query?, title?, url?, id?, fields?, source?)` | 连 PRTS 搜索/读页面；核实后把修正写进 `corrections.json`；下载剧情和档案原文 | 400-6000 |
 
-`ark_web` 是给“库里没有/过时/对不上”兜底的：`search` 搜 PRTS，`read` 读页面，`fix` 写修正，`learn_meme` 收新梗，`sync_stories` 从游戏数据拉新活动剧情。`fix`/`learn_meme` 必须带 `source` 或 `url`，只改实体、事件、梗的已知字段，不碰剧情原文。修正和新梗写到 `数据/corrections.json` / `数据/dynamic.json`，下次启动继续生效；新剧情写 `dynamic.json`，进程内立刻能读。
+`ark_web` 是给“库里没有/过时/对不上”兜底的：`search` 搜 PRTS，`read` 读页面，`fix` 写修正，`learn_meme` 收新梗，`fetch_text` 下载剧情和档案原文，`sync_stories` 从游戏数据拉新活动剧情。`fix`/`learn_meme` 必须带 `source` 或 `url`，只改实体、事件、梗的已知字段，不碰剧情原文。这些都写到 `stateDir`（默认 `~/.dsh/ark-lore`）：修正在 `corrections.json`，新梗和新剧情在 `dynamic.json`，下载的原文在 `text/`，下次启动继续生效，插件更新也不会冲掉。
 
 梗库单独放在 `数据/memes.json`，现在 70 条，和实体/事件分开。`ark_find` 的 `kind` 可以传 `meme` 只查梗；梗卡不参与时间线，也不会混进事件搜索结果。
 
-干员档案在 `数据/records.json`，按实体 id 挂到 423 名干员上，共 3658 段，来源是游戏数据 `handbook_info_table`。`ark_read <干员id> view=records` 单独读档案，不会把整份档案塞进普通摘要。
+干员档案按实体 id 挂到 423 名干员上，共 3658 段，下载自游戏数据 `handbook_info_table`。`ark_read <干员id> view=records` 单独读档案，不会把整份档案塞进普通摘要。没下载时会提示先跑 `fetch_text`。
 
 ```bash
 node 脚本/query.mjs read op.char_500_noirc records
 ```
 
-主线/密录/活动剧情在 `数据/stories.json`，2326 段（427 主线 + 399 密录 + 1233 活动 + 267 肉鸽）、378860 句，来源是游戏数据。`ark_read <剧情id>` 默认给前 16 句，`view=full` 给整段台词，不会把整章塞进上下文。
+剧情 2326 段（427 主线 + 399 密录 + 1233 活动 + 267 肉鸽），目录在 `数据/text-index.json`，台词下载自游戏数据的 `story/`。没下载也能按标题、章节、别名搜到；`ark_read <剧情id>` 默认给前 16 句，`view=full` 给整段台词，不会把整章塞进上下文。
 
 ```bash
 node 脚本/query.mjs read story.obt.main.level_main_01-01_beg summary
@@ -87,7 +87,7 @@ node 脚本/query.mjs read story.obt.main.level_main_01-01_beg summary
 两个可选项，都不填也能用：
 
 - `dataDir`：换一套数据目录，默认用插件自带的 `数据/`。
-- `stateDir`：`ark_web` 写修正、收新梗、拉新剧情时存到哪。不填就写回 `数据/` 里的 `corrections.json` / `dynamic.json`，插件一更新就会被覆盖；想长期留着就指到插件外面的目录，例如 `~/.dsh/ark-lore`。
+- `stateDir`：修正、新梗、新剧情和下载的原文存到哪，默认 `~/.dsh/ark-lore`，支持 `~`。老版本存在 `数据/` 里的 `corrections.json` / `dynamic.json`，第一次启动会自动复制过去（原文件不删）。
 
 ## 时间线可视化
 
@@ -163,8 +163,11 @@ node 脚本/query.mjs find 龙门
 node 脚本/query.mjs read longmen full
 node 脚本/query.mjs timeline 1096 1098
 node 脚本/query.mjs around ev.1097-01.longmen 3
-node --test 测试/*.mjs
+node 脚本/fetch-text.mjs --state /tmp/ark-lore   # 下载原文
+ARK_LORE_STATE=/tmp/ark-lore node --test 测试/*.mjs
 ```
+
+原文没下载时，依赖原文的 7 条测试会跳过并说明原因；CI 会先下载，缺了就算失败。命令行查询默认读 `~/.dsh/ark-lore` 里的原文，可用 `ARK_LORE_STATE` 换。
 
 `lint` 有错误会返回非零；警告不拦。
 
@@ -176,7 +179,7 @@ node --test 测试/*.mjs
 
 ## 边界
 
-- 主线、密录、活动、肉鸽剧情自带原文；游戏后来出的新活动用 `ark_web action=sync_stories` 拉。
+- 剧情和档案原文要下载一次（`fetch_text`）；游戏后来出的新活动用 `ark_web action=sync_stories` 拉。
 - 时间线停在 1099 年末；再往后没写。
 - 梗库是社区口传整理，不是官方设定；有争议的条目带 medium 置信。
 - 数据里的年份有推定成分，标注在 `confidence` 和 `precision` 里；别把「约」当「准」。
@@ -184,4 +187,4 @@ node --test 测试/*.mjs
 
 ## 许可
 
-代码 MIT。数据是玩家向的设定摘要，不含游戏素材；《明日方舟》及其角色、名称、设定归鹰角网络 / Yostar 所有。PRTS 年表和 Kengxxiao 数据仓库各有自己的许可/使用约定，再分发前自己核对，别直接商用。
+代码 MIT。自带数据是玩家向的设定摘要和剧情目录，不含游戏台词、档案原文和其他游戏素材；原文由用户自己从 Kengxxiao/ArknightsGameData 下载到本机。《明日方舟》及其角色、名称、设定归鹰角网络 / Yostar 所有。PRTS 年表和 Kengxxiao 数据仓库各有自己的许可/使用约定，再分发前自己核对，别直接商用。

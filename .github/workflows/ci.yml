@@ -17,5 +17,10 @@ jobs:
         run: node --check index.js
       - name: Data lint
         run: node 脚本/lint.mjs
+      - name: Fetch story and record text
+        run: node 脚本/fetch-text.mjs --state "$RUNNER_TEMP/ark-lore"
       - name: Tests
         run: node --test 测试/*.mjs
+        env:
+          ARK_LORE_STATE: ${{ runner.temp }}/ark-lore
+          ARK_LORE_REQUIRE_TEXT: '1'

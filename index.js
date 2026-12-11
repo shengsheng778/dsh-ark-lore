@@ -1,5 +1,6 @@
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { loadCorpus } from './源码/load.js'
@@ -12,13 +13,43 @@ export const inject = ['tools', 'skills']
 
 const expandHome = (value) => resolve(String(value).replace(/^~(?=$|[\\/])/, homedir()))
 
+// 老版本把 corrections.json / dynamic.json 写在数据目录里；新位置还没有时搬一份过去（原文件不删）
+function hasContent(file) {
+  try {
+    const doc = JSON.parse(readFileSync(file, 'utf8'))
+    return Object.values(doc ?? {}).some((value) => (Array.isArray(value) ? value.length : value && typeof value === 'object'))
+  } catch {
+    return false
+  }
+}
+
+export function migrateState(dataDir, stateDir, logger) {
+  if (resolve(dataDir) === resolve(stateDir)) return []
+  const moved = []
+  for (const name of ['corrections.json', 'dynamic.json']) {
+    const from = join(dataDir, name)
+    const to = join(stateDir, name)
+    if (existsSync(to) || !existsSync(from) || !hasContent(from)) continue
+    try {
+      mkdirSync(stateDir, { recursive: true })
+      copyFileSync(from, to)
+      moved.push(name)
+    } catch (error) {
+      logger?.warn?.(`[ark-lore] 没能把 ${name} 搬到 ${stateDir}：${error.message}`)
+    }
+  }
+  if (moved.length) logger?.info?.(`[ark-lore] 已把 ${moved.join('、')} 搬到 ${stateDir}`)
+  return moved
+}
+
 export function apply(ctx, config = {}) {
   const dataDir = config.dataDir
     ? expandHome(config.dataDir)
     : fileURLToPath(new URL('./数据/', import.meta.url))
 
-  // 修正和新梗、新剧情写到 stateDir；不配就写回数据目录（插件更新时会被覆盖）
-  const stateDir = config.stateDir ? expandHome(config.stateDir) : dataDir
+  // 修正、新梗、新剧情存在插件目录外，插件更新不会冲掉
+  const stateDir = config.stateDir ? expandHome(config.stateDir) : join(homedir(), '.dsh', 'ark-lore')
+  migrateState(dataDir, stateDir, ctx.logger)
 
   const corpus = loadCorpus(dataDir, { stateDir })
   const disposers = []
