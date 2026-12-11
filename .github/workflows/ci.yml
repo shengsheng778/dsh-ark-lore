@@ -18,4 +18,4 @@ jobs:
       - name: Data lint
         run: node 脚本/lint.mjs
       - name: Tests
-        run: node --test 测试/
+        run: node --test 测试/*.mjs

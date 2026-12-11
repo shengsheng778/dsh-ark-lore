@@ -23,7 +23,8 @@
     "screenshots.json",
     "screenshots",
     "使用说明书.md",
-    "LICENSE"
+    "LICENSE",
+    "测试"
   ],
   "keywords": [
     "dsh",
@@ -53,5 +54,3 @@
     }
   }
 }
-
-
