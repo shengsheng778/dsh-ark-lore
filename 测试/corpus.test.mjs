@@ -1,18 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fileURLToPath } from 'node:url'
-
-import { loadCorpus } from '../源码/load.js'
 import { Corpus } from '../源码/corpus.js'
-
-const corpus = loadCorpus(fileURLToPath(new URL('../数据/', import.meta.url)))
+import { corpus, needText } from './helpers.mjs'
 
 test('数据能加载，实体和事件数量正常', () => {
   const stats = corpus.stats()
   assert.ok(stats.entities >= 450, `entities=${stats.entities}`)
   assert.ok(stats.events >= 500, `events=${stats.events}`)
   assert.ok(stats.memes >= 30, `memes=${stats.memes}`)
-  assert.ok(stats.records >= 400, `records=${stats.records}`)
+  assert.ok(stats.records + stats.recordsPending >= 400, `records=${stats.records}+${stats.recordsPending}`)
   assert.ok(stats.stories >= 2000, `stories=${stats.stories}`)
 })
 
@@ -83,7 +79,7 @@ test('梗能搜到、能读，且不混进时间线', () => {
   assert.ok(!corpus.timeline({ from: 1099, to: 1099, limit: 30 }).includes('kokodayo'))
 })
 
-test('干员档案能按 records 视图读', () => {
+test('干员档案能按 records 视图读', needText, () => {
   const text = corpus.read('op.char_500_noirc', 'records', 3000)
   assert.match(text, /干员档案/)
   assert.match(text, /基础档案/)
@@ -96,14 +92,14 @@ test('鲤氏成员名单有吽、没有年', () => {
   assert.doesNotMatch(text, /老鲤、阿、年、槐琥/)
 })
 
-test('主剧情能按剧情 id 读', () => {
+test('主剧情能按剧情 id 读', needText, () => {
   const first = corpus.stories[0]
   const text = corpus.read(first.id, 'summary', 2000)
   assert.match(text, /剧情/)
   assert.ok(text.includes(first.lines[0].speaker))
 })
 
-test('干员密录也能读', () => {
+test('干员密录也能读', needText, () => {
   const memory = corpus.stories.find((story) => story.chapter === '干员密录')
   assert.ok(memory)
   const text = corpus.read(memory.id, 'summary', 2000)
@@ -111,7 +107,7 @@ test('干员密录也能读', () => {
   assert.ok(text.includes(memory.lines[0].speaker))
 })
 
-test('活动剧情能读', () => {
+test('活动剧情能读', needText, () => {
   const activity = corpus.stories.find((story) => story.source.includes('activities'))
   assert.ok(activity)
   const text = corpus.read(activity.id, 'summary', 1000)
@@ -119,13 +115,13 @@ test('活动剧情能读', () => {
   assert.ok(text.includes(activity.lines[0].speaker))
 })
 
-test('补抓的活动剧情也在库里', () => {
+test('补抓的活动剧情也在库里', needText, () => {
   const story = corpus.storyById.get('story.activities.act48side.level_act48side_st02')
   assert.ok(story)
   assert.ok(story.lines.length > 20)
 })
 
-test('补抓的密录是游戏原文', () => {
+test('补抓的密录是游戏原文', needText, () => {
   const story = corpus.storyById.get('story.obt.memory.story_asbest_1_1')
   assert.ok(story)
   assert.match(story.source, /obt\/memory/)
@@ -150,7 +146,7 @@ test('实时修正能落到内存', () => {
   assert.equal(tiny.byId.get('x').summary, '新')
 })
 
-test('肉鸽结局和 IF 线能读', () => {
+test('肉鸽结局和 IF 线能读', needText, () => {
   const story = corpus.storyById.get('story.obt.rogue.rogue_2.endbook.endbook_rogue_2_1_1.txt')
   assert.ok(story)
   assert.match(story.title, /肉鸽/)

@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
 
-import { loadCorpus } from '../源码/load.js'
-
-const corpus = loadCorpus(fileURLToPath(new URL('../数据/', import.meta.url)))
+import { corpus } from './helpers.mjs'
 
 const cases = [
   ['7.5周年剧情', 'act55side'],
