@@ -17,11 +17,13 @@ From GitHub:
 dsh plugin add github:shengsheng778/dsh-ark-lore
 ```
 
-From a release tarball:
+From a local tarball (run `npm pack` in the plugin folder first):
 
 ```sh
-dsh plugin add https://github.com/shengsheng778/dsh-ark-lore/releases/download/v0.11.2/dsh-ark-lore.tgz
+dsh plugin add /absolute/path/dsh-ark-lore-0.11.3.tgz
 ```
+
+On the desktop app, use Plugins → Add plugin → Local folder / Local .tgz instead; the `desktop` profile is managed by the app.
 
 ## Config
 
@@ -42,5 +44,3 @@ Both optional:
 ## Feedback
 
 Open an issue on GitHub: [shengsheng778/dsh-ark-lore/issues](https://github.com/shengsheng778/dsh-ark-lore/issues). Test builds, bug reports, and data corrections go there.
-
-

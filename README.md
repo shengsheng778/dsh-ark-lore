@@ -163,7 +163,7 @@ node 脚本/query.mjs find 龙门
 node 脚本/query.mjs read longmen full
 node 脚本/query.mjs timeline 1096 1098
 node 脚本/query.mjs around ev.1097-01.longmen 3
-node --test 测试/corpus.test.mjs 测试/plugin.test.mjs
+node --test 测试/*.mjs
 ```
 
 `lint` 有错误会返回非零；警告不拦。
@@ -185,37 +185,3 @@ node --test 测试/corpus.test.mjs 测试/plugin.test.mjs
 ## 许可
 
 代码 MIT。数据是玩家向的设定摘要，不含游戏素材；《明日方舟》及其角色、名称、设定归鹰角网络 / Yostar 所有。PRTS 年表和 Kengxxiao 数据仓库各有自己的许可/使用约定，再分发前自己核对，别直接商用。
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
