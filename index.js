@@ -43,7 +43,7 @@ export function migrateState(dataDir, stateDir, logger) {
 }
 
 /**
- * 不依赖 DSH 的核心：加载数据、建好四个工具。DSH 插件入口和 MCP 入口都用它。
+ * 不依赖 DSH 的核心：加载数据、建好六个工具。DSH 插件入口和 MCP 入口都用它。
  * 返回的工具是 { name, description, parameters, execute(args) → { text } }。
  */
 export function createArkLore(config = {}, logger) {

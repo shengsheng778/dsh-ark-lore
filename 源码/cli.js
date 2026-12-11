@@ -6,6 +6,7 @@ import { resolve } from 'node:path'
 import { createArkLore } from '../index.js'
 import { exportDataset } from './dataset.js'
 import { downloadText } from './fulltext.js'
+import { compareText, relationsText } from './relations.js'
 import { buildWeb } from './web.js'
 
 const HELP = `方舟记忆库 · 命令行
@@ -22,6 +23,12 @@ const HELP = `方舟记忆库 · 命令行
                                  读一条：设定、事件、梗、剧情、敌人、干员档案/技能/语音
   timeline [起] [止] [势力]       按泰拉历查，例：timeline 1097 1098 龙门
   around <事件id> [条数]         看某个事件前后
+  relations <名字> [和谁]         关系网：所属、出身、同一事件、剧情同场、互相提到；给两个名字看两人之间
+      --type member|origin|event|story|mention|inEvent  只看一种关系
+  compare <名字|事件|关键词>     考据对照：设定卡、时间线、档案、剧情、语音里的说法放一起，提示说法不一和伏笔
+      --topic <话题>               只看提到这个话题的说法
+      --source card|timeline|record|others|cards|story|voice  只看一种出处
+      --limit <条数>               每种出处列几条，默认 6
   canon                          泰拉常识卡
   stats                          数据量、原文下载了多少
 
@@ -40,7 +47,7 @@ const HELP = `方舟记忆库 · 命令行
   -h, --help                     看这份说明
   -v, --version                  版本号`
 
-const VALUE_OPTIONS = new Set(['--state', '--data', '--format', '--kind', '--speaker'])
+const VALUE_OPTIONS = new Set(['--state', '--data', '--format', '--kind', '--speaker', '--type', '--topic', '--source', '--limit'])
 const FLAG_OPTIONS = new Set(['--json', '--with-text', '-h', '--help', '-v', '--version'])
 
 export function parseArgs(argv) {
@@ -74,13 +81,16 @@ function cliText(text) {
     .replace(/ark_web action=fetch_text/g, 'ark-lore fetch')
     .replace(/ark_read <id>/g, 'ark-lore read <id>')
     .replace(/ark_timeline around=<id>/g, 'ark-lore around <id>')
+    .replace(/ark_relations id=<甲> with=<乙>/g, 'ark-lore relations <甲> <乙>')
+    .replace(/ark_compare/g, 'ark-lore compare')
+    .replace(/source=(\w+) limit=(\d+)/g, '--source $1 --limit $2')
     .replace(/ark_read (\S+) view=(\w+)/g, 'ark-lore read $1 $2')
     .replace(/ark_read (\S+)/g, 'ark-lore read $1')
     .replace(/（view=(\w+) ([^）]*)）/g, '（加 $1 参数$2）')
     .replace(/view=(\w+)/g, '加 $1 参数')
 }
 
-const COMMANDS = new Set(['find', 'read', 'timeline', 'around', 'canon', 'stats', 'fetch', 'export', 'web', 'help'])
+const COMMANDS = new Set(['find', 'read', 'timeline', 'around', 'relations', 'compare', 'canon', 'stats', 'fetch', 'export', 'web', 'help'])
 const expandHome = (value) => resolve(String(value).replace(/^~(?=$|[\\/])/, homedir()))
 
 /** 跑一条命令。out/err 是写字符串的函数，返回退出码。测试直接调它。 */
@@ -225,6 +235,27 @@ export async function run(argv, { out = (text) => process.stdout.write(`${text}\
       out(`导出到 ${dir}：${files.join('、')}`)
       if (withText) out('注意：stories-text.jsonl、records.json 是游戏原文，只供自用，别公开发布。')
       return 0
+    }
+    case 'relations': {
+      if (!rest.length) {
+        err('查谁的关系？例：ark-lore relations 阿米娅，或 ark-lore relations 阿米娅 塔露拉')
+        return 2
+      }
+      // 名字里一般没空格；两个词就当「甲 和 乙」
+      const [first, second] = rest.length >= 2 ? [rest[0], rest.slice(1).join(' ')] : [rest[0], '']
+      const result = relationsText(corpus, first, { with: second, type: options.type, limit: options.limit ? Number(options.limit) : 12, maxChars: 8000 })
+      out(options.json ? JSON.stringify(result.rows, null, 2) : cliText(result.text))
+      return result.rows.length ? 0 : 1
+    }
+    case 'compare': {
+      if (!text) {
+        err('对照谁？例：ark-lore compare 塔露拉 --topic 科西切')
+        return 2
+      }
+      const result = compareText(corpus, text, { topic: options.topic, source: options.source, limit: options.limit ? Number(options.limit) : 6, maxChars: 12000 })
+      out(options.json ? JSON.stringify(result.result, null, 2) : cliText(result.text))
+      const total = Object.keys(result.result.groups ?? {}).reduce((sum, key) => sum + result.result.groups[key].length, 0)
+      return total ? 0 : 1
     }
     case 'web': {
       const dir = expandHome(rest[0] ?? 'ark-lore-web')

@@ -86,7 +86,7 @@ npx -p dsh-ark-lore ark-lore fetch
 
 ## 工具：接到你自己的 AI 框架
 
-`tools` 是四个工具（`ark_find`、`ark_read`、`ark_timeline`、`ark_web`），格式通用：
+`tools` 是六个工具（`ark_find`、`ark_read`、`ark_timeline`、`ark_relations`、`ark_compare`、`ark_web`），格式通用：
 
 ```js
 { name, description, parameters /* JSON Schema */, execute(args) /* → Promise<{ text }> */ }
@@ -111,6 +111,7 @@ const { text } = await tool.execute(JSON.parse(call.arguments))
 | `dsh-ark-lore` | `createArkLore`、`migrateState`，以及 DSH 插件的 `apply` |
 | `dsh-ark-lore/mcp` | `createMcpServer(config, { version, logger })`：自己托管 MCP 服务 |
 | `dsh-ark-lore/dataset` | `snapshot(corpus, { withText })` 纯数据快照（`withText` 时带上 `gamedata`）；`exportDataset(corpus, dir, { format, withText })` 导出文件；`toCsv(rows, columns)` |
+| `dsh-ark-lore/relations` | 关系图谱和考据对照：`relationGraph(corpus)` 整张网（`nodes`/`edges`/`adj`，按内容缓存）；`relationsOf(corpus, id, { types })` 某点的邻居；`egoGraph(corpus, id, { depth, types, max, withEvents })` 以某点为中心的局部网；`relationsText(corpus, id, { with, type, limit })` 给 AI 的文字；`compareSources(corpus, idOrKeyword, { topic })` 各出处说法（`groups`、`hints`）；`compareText(...)` 排好版的文字 |
 | `dsh-ark-lore/web` | `buildWeb(corpus, dir, { withText })` 生成网页版 |
 | `dsh-ark-lore/cli` | `run(argv, { out, err })` 命令行本体，方便嵌到别的工具里 |
 
