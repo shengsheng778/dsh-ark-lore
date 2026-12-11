@@ -120,6 +120,24 @@ test('网页：打包的 Corpus 能在浏览器环境里跑', () => {
   const data = snapshot(corpus)
   const web = new sandbox.window.ArkLore.Corpus({ ...data, pendingRecords: data.recordIds })
   assert.equal(web.find('龙门').rows[0].id, 'longmen')
+  // 关系图谱和考据对照也打包进去了，网页里跑出来和插件一样
+  const rel = sandbox.window.ArkLore.Relations
+  assert.ok(rel.relationsOf(web, 'amiya').some((row) => row.type === 'member' && row.other === 'rhodes'))
+  assert.equal(rel.compareSources(web, '塔露拉').id, 'talulah')
+})
+
+test('命令行：relations / compare', async () => {
+  const one = await cli(['relations', '阿米娅'])
+  assert.equal(one.code, 0)
+  assert.match(one.out, /【阿米娅】/)
+  const two = await cli(['relations', '塔露拉', '阿米娅'])
+  assert.match(two.out, /【塔露拉】和【阿米娅】/)
+  const compare = await cli(['compare', '塔露拉', '--topic', '科西切', '--source', 'timeline'])
+  assert.equal(compare.code, 0)
+  assert.match(compare.out, /科西切/)
+  assert.doesNotMatch(compare.out, /ark_read|ark_compare/)
+  const json = await cli(['compare', '塔露拉', '--json'])
+  assert.equal(JSON.parse(json.out).id, 'talulah')
 })
 
 test('网页：默认不含原文，--with-text 才写 text.js', (t) => {

@@ -9,6 +9,8 @@ const ANNOTATIONS = {
   ark_find: { title: '找设定 / 台词 / 敌人', readOnlyHint: true, openWorldHint: false },
   ark_read: { title: '读设定 / 剧情 / 档案 / 技能语音', readOnlyHint: true, openWorldHint: false },
   ark_timeline: { title: '泰拉时间线', readOnlyHint: true, openWorldHint: false },
+  ark_relations: { title: '关系图谱', readOnlyHint: true, openWorldHint: false },
+  ark_compare: { title: '考据对照', readOnlyHint: true, openWorldHint: false },
   ark_web: { title: '联网查 PRTS / 下载原文 / 写修正', readOnlyHint: false, destructiveHint: false, openWorldHint: true },
 }
 
@@ -16,7 +18,7 @@ function stripFrontmatter(text) {
   return String(text ?? '').replace(/^---\n[\s\S]*?\n---\n?/, '').trim()
 }
 
-/** 把四个工具包成 MCP 服务。config 同插件配置：dataDir、stateDir、webMaxChars。 */
+/** 把六个工具包成 MCP 服务。config 同插件配置：dataDir、stateDir、webMaxChars。 */
 export function createMcpServer(config = {}, { version = '0.0.0', logger } = {}) {
   const { corpus, tools } = createArkLore(config, logger)
   const byName = new Map(tools.map((tool) => [tool.name, tool]))

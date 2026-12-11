@@ -9,15 +9,15 @@ import { snapshot } from './dataset.js'
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/^\uFEFF/, '')
 
-/** 把 text.js + corpus.js 拼成一段普通脚本，挂到 window.ArkLore 上。 */
+/** 把 text.js + corpus.js + relations.js 拼成一段普通脚本，挂到 window.ArkLore 上。 */
 export function bundleCorpus() {
   const strip = (source) => source
     .split('\n')
     .filter((line) => !/^import\s/.test(line))
     .map((line) => line.replace(/^export\s+/, ''))
     .join('\n')
-  const code = `${strip(read('./text.js'))}\n${strip(read('./corpus.js'))}`
-  return `;(function () {\n${code}\nwindow.ArkLore = { Corpus, norm };\n})();\n`
+  const code = `${strip(read('./text.js'))}\n${strip(read('./corpus.js'))}\n${strip(read('./relations.js'))}`
+  return `;(function () {\n${code}\nwindow.ArkLore = { Corpus, norm, Relations: { relationGraph, relationsOf, egoGraph, compareSources, REL_TYPES, CMP_GROUPS } };\n})();\n`
 }
 
 // 内联进 <script> 时，"</script" 会提前结束标签；代码里本来就不该有，有就报错

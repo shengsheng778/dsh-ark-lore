@@ -539,6 +539,103 @@ a.tag:hover { background: var(--text); color: var(--bg); text-decoration: none; 
 .archive-card .en { display: block; font-family: Georgia, serif; font-size: 12px; color: var(--text-2); margin: -2px 0 6px; }
 .archive-card:hover::before { background: var(--tc, var(--accent)); }
 
+/* ---------- 关系图谱 / 考据对照 ----------
+   连线只用灰阶和线型区分（实线、虚线、点线），强调色只给中心点和选中的那条线。 */
+.side .side-sub { margin-top: 18px; }
+.jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
+.jump .btn { height: 30px; padding: 0 12px; font-size: 13px; display: inline-flex; align-items: center; }
+.jump .btn:hover { text-decoration: none; color: var(--accent); }
+.try { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 18px 0; }
+.try .label { margin-right: 8px; }
+.graph-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin: 20px 0 10px; }
+.togs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tog {
+  display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px;
+  background: transparent; border: 1px solid var(--line); color: var(--text-2); font-size: 13px; cursor: pointer;
+  transition: border-color 120ms ease-out, color 120ms ease-out;
+}
+.tog:hover { border-color: var(--line-strong); color: var(--text); }
+.tog[aria-pressed="true"] { border-color: var(--line-strong); color: var(--text); background: var(--bg-slab); }
+.tog:disabled { opacity: .5; cursor: default; }
+.ln { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--text-2); }
+.ln-member { border-top-color: var(--text); }
+.ln-origin { border-top-style: dashed; border-top-color: var(--text); }
+.ln-event { border-top-color: var(--text-2); }
+.ln-story { border-top-width: 1px; border-top-color: var(--text-3); }
+.ln-mention { border-top-style: dashed; border-top-color: var(--text-2); }
+.ln-inEvent { border-top-style: dotted; border-top-color: var(--text-3); }
+.detail > div > .graph-box, .detail > div > .graph-bar { max-width: none; }
+.graph-box { position: relative; border: 1px solid var(--line); background: var(--bg-slab) radial-gradient(var(--line) 1px, transparent 1px) 0 0 / 22px 22px; }
+.graph-box::before, .graph-box::after { content: ""; position: absolute; width: 8px; height: 8px; border: 1px solid var(--line-strong); }
+.graph-box::before { left: -4px; top: -4px; border-right: none; border-bottom: none; }
+.graph-box::after { right: -4px; bottom: -4px; border-left: none; border-top: none; }
+.graph-code { position: absolute; left: 12px; top: 10px; }
+:root[data-theme="light"] .graph-box { background-color: var(--paper-raised); }
+#graph { display: block; width: 100%; height: 540px; font-family: var(--sans); }
+#graph .e { stroke: var(--text-3); fill: none; transition: stroke 120ms ease-out, opacity 120ms ease-out; }
+#graph .e-member { stroke: var(--text); opacity: .7; }
+#graph .e-origin { stroke: var(--text); opacity: .6; stroke-dasharray: 6 4; }
+#graph .e-event { stroke: var(--text-2); }
+#graph .e-story { stroke: var(--text-3); opacity: .8; }
+#graph .e-mention { stroke: var(--text-2); stroke-dasharray: 3 4; }
+#graph .e-inEvent { stroke: var(--text-3); stroke-dasharray: 1 4; }
+#graph .e-hit { stroke: transparent; stroke-width: 12; cursor: pointer; }
+#graph.focus .e { opacity: .18; }
+#graph .e.hot, #graph .e.on { stroke: var(--tc); opacity: 1; }
+#graph .n { cursor: pointer; }
+#graph .n circle, #graph .n rect { fill: var(--bg); stroke: var(--text); stroke-width: 1.5; }
+#graph .n-person circle { fill: var(--text); stroke: var(--bg); }
+#graph .n-event rect { fill: var(--bg-slab); stroke: var(--text-2); }
+#graph .n-group rect { stroke-dasharray: 2 2; }
+#graph .n.far circle, #graph .n.far rect { opacity: .7; }
+#graph .n text { font-size: 12px; text-anchor: middle; fill: var(--text); paint-order: stroke; stroke: var(--bg-slab); stroke-width: 4px; stroke-linejoin: round; }
+:root[data-theme="light"] #graph .n text { stroke: var(--paper-raised); }
+#graph .n.far text { fill: var(--text-2); font-size: 11px; }
+#graph .n:hover circle, #graph .n:hover rect, #graph .n:focus circle, #graph .n:focus rect { stroke: var(--tc); stroke-width: 2.5; }
+#graph .n:focus { outline: none; }
+#graph .n.center circle:not(.halo), #graph .n.center rect { fill: var(--tc); stroke: var(--tc); }
+#graph .n.center .halo { fill: none; stroke: var(--tc); stroke-width: 1; opacity: .6; }
+#graph .n.center text { font-size: 14px; font-weight: 600; }
+.edge-info { margin: 18px 0 0; padding: 14px 18px; border: 1px solid var(--line); border-left: 3px solid var(--line-strong); }
+.edge-info > .label { display: block; margin-bottom: 8px; }
+.edge-info .btn { height: 28px; padding: 0 10px; font-size: 13px; margin-top: 10px; }
+.rule-thin { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+.edge-title { font-family: var(--serif); font-weight: 600; font-size: 20px; margin: 4px 0 10px; }
+.edge-title em { font-style: normal; font-family: var(--sans); font-weight: 400; font-size: 14px; color: var(--text-2); margin: 0 6px; }
+.edge-title a { color: var(--text); }
+.rel-list li { grid-template-columns: 5.5em 1px 1fr; }
+.rel-list .ev-src { display: block; color: var(--text-2); font-size: 13px; line-height: 1.6; }
+.rel-list .ev-src a { color: var(--text-2); }
+.xref { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.xref li { display: grid; grid-template-columns: minmax(9em, 15em) 1fr; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.xref .where { color: var(--text-2); font-size: 13px; line-height: 1.6; }
+.xref .where a { color: var(--text-2); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.xref .where a:hover { color: var(--accent); }
+.xref .say { white-space: pre-wrap; }
+.xref li.self .say { color: var(--text); font-weight: 500; }
+.edge-info .xref li { display: block; }
+.xref-chapter { margin-top: 10px; }
+mark { background: color-mix(in srgb, var(--warn) 30%, transparent); color: inherit; padding: 0 1px; }
+.topic { display: flex; gap: 8px; margin: 22px 0 0; max-width: 560px; }
+.topic input {
+  flex: 1; height: 34px; padding: 0 12px; background: var(--bg-raised); border: 1px solid var(--line); color: var(--text); font: inherit; font-size: 14px;
+}
+.topic input:focus { outline: none; border-color: var(--line-strong); }
+.topic .btn { height: 34px; padding: 0 14px; }
+.xstats { display: grid; grid-template-columns: repeat(7, 1fr); margin: 18px 0 6px; border: 1px solid var(--line); }
+.xstats .stat { padding: 10px 12px; border-right: 1px solid var(--line); color: inherit; }
+.xstats .stat:last-child { border-right: none; }
+.xstats .stat:hover { text-decoration: none; background: var(--bg-raised); }
+.xstats .stat b { display: block; font-family: var(--mono); font-weight: 400; font-size: 22px; line-height: 1.2; color: var(--text); }
+.xstats .stat .label { font-family: var(--sans); letter-spacing: .04em; font-size: 12px; }
+.clues { position: relative; margin: 18px 0 6px; padding: 14px 18px 12px 26px; border: 1px solid var(--line); background: var(--bg-raised); }
+.clues::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: var(--stripe); }
+.clues > .label { display: block; margin-bottom: 8px; color: var(--text); }
+.clues ul { list-style: none; margin: 0; padding: 0; }
+.clues li { padding: 4px 0; }
+.clues li .tag { margin-right: 8px; height: 20px; }
+.clues .card-meta { margin: 8px 0 0; }
+
 @media (prefers-reduced-motion: reduce) {
   .enter, .archive-card, .tab-body { animation: fade 160ms ease-out both; }
   .enter .card-title, .enter .display, .glitch { animation: none; }
@@ -586,4 +683,9 @@ a.tag:hover { background: var(--text); color: var(--bg); text-decoration: none; 
   .paper { padding: 4px 16px 18px; }
   .foot { padding: 6px 16px; }
   #foot-stats { display: none; }
+  .xstats { grid-template-columns: repeat(4, 1fr); }
+  .xstats .stat:nth-child(4n) { border-right: none; }
+  .xstats .stat:nth-child(-n+4) { border-bottom: 1px solid var(--line); }
+  .xref li { grid-template-columns: 1fr; gap: 2px; }
+  #graph { height: 420px; }
 }

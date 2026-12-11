@@ -96,12 +96,12 @@ Web profile 可以直接加；Electron 桌面的 `desktop` profile 由应用管�
 **装完怎么确认**
 
 - 插件列表里有「方舟记忆库」。
-- 会话里能看到 `ark_find` / `ark_read` / `ark_timeline` / `ark_web` 四个工具。
+- 会话里能看到 `ark_find` / `ark_read` / `ark_timeline` / `ark_relations` / `ark_compare` / `ark_web` 六个工具。
 - 问「整合运动跟龙门什么关系」，回答里应该带出 1097 年 1 月那次进攻，而不是泛泛而谈。
 
 ## 在 Claude、Cursor 等软件里用（MCP）
 
-除了 DSH，凡是支持 MCP 的软件都能用：Claude Desktop、Claude Code、Cursor、Cherry Studio 等。四个工具和 DSH 里一模一样，使用规矩写在服务说明里。要求 Node 20 以上。
+除了 DSH，凡是支持 MCP 的软件都能用：Claude Desktop、Claude Code、Cursor、Cherry Studio 等。六个工具和 DSH 里一模一样，使用规矩写在服务说明里。要求 Node 20 以上。
 
 **Claude Desktop / Cursor / Cherry Studio**：在 MCP 配置里加一段（Claude Desktop 是 `claude_desktop_config.json`，Cursor 是 `~/.cursor/mcp.json`）：
 
@@ -137,6 +137,8 @@ ark-lore 黑角                 # 不写命令就是搜
 ark-lore read 龙门 full       # 读一条：summary / full / context / records
 ark-lore timeline 1097 1098 龙门
 ark-lore around <事件id>
+ark-lore relations 阿米娅 塔露拉   # 两人之间：直接关系的出处、共同关联、最短牵连
+ark-lore compare 塔露拉 --topic 科西切   # 考据对照
 ark-lore fetch               # 下载剧情台词和干员档案原文（要联网，约一分钟）
 ark-lore stats               # 数据量、原文下载了多少
 ark-lore help                # 全部用法
@@ -152,6 +154,8 @@ ark-lore web --with-text     # 带上本机已下载的原文（只给自己看�
 ```
 
 顶部搜索，左边分类（干员·人物、势力·地区、概念、时间线、剧情、梗），右边详情卡，档案和相关事件分页签；手机也能看。搜索和 `ark_find` 是同一套逻辑。
+
+左栏下面还有两个工具页：**关系图谱**（以一个人为中心画出关系网，点人换中心、点连线看出处，可切一层/两层、按关系类型开关）和**考据对照**（同一个人在设定卡、时间线、档案、剧情、语音里的说法摆在一起，自动标出说法不一和伏笔候选）。每张人物卡和事件卡上都有直达按钮。不带原文的网页只能连所属、同一事件和设定卡里的提及；剧情同场、档案和语音要带原文生成。
 
 不带 `--with-text` 生成的网页只有插件自带内容和剧情目录，可以直接挂到 GitHub Pages（仓库里有现成的 `.github/workflows/pages.yml`，在 Settings → Pages 把 Source 选成「GitHub Actions」后手动跑一次）。
 
@@ -178,13 +182,15 @@ corpus.timeline({ from: '1097', to: '1097-02' })
 
 完整说明（原始数据字段、接自己的 AI 框架、导出和网页的函数）见 [docs/API.md](docs/API.md)，自带 TypeScript 类型。
 
-## 四个工具
+## 六个工具
 
 | 工具 | 干什么 | 一次大概多少字 |
 | --- | --- | --- |
 | `ark_find(query, kind?, speaker?)` | 按名字、别名、关键词找实体、事件、梗、剧情或敌人，返回候选 id；`kind=line` 在剧情台词和干员语音里搜原句 | 200-1200 |
 | `ark_read(id, view?, maxChars?)` | 读设定卡、事件卡、梗卡、干员档案或剧情；`summary` 只给摘要/前几句，`full` 给正文/全台词，`context` 连带前后时间线，`records` 只读档案，`skills` 读干员特性/天赋/潜能/技能/模组，`voice` 读干员语音 | 300-6000 |
 | `ark_timeline(from?, to?, around?, faction?, limit?)` | 按泰拉历列事件；`around` 看某个事件前后 | 300-1000 |
+| `ark_relations(id, with?, type?, limit?)` | 关系网：所属、出身（档案）、同一事件、剧情同场、档案/语音/设定卡里互相提到，每条带出处；`with` 查两人之间（直接关系的证据、共同关联、最短牵连） | 400-2400 |
+| `ark_compare(id, topic?, source?, limit?)` | 考据对照：同一人物、事件或关键词在设定卡、时间线、本人档案、别人的档案、剧情（按篇章）、语音里的说法放一起，标出档案字段/年龄说法不一和「登场前就被提到」的伏笔候选；`topic` 缩小话题 | 800-3200 |
 | `ark_web(action, query?, title?, url?, id?, fields?, source?)` | 连 PRTS 搜索/读页面；核实后把修正写进 `corrections.json`；下载剧情和档案原文 | 400-6000 |
 
 `ark_web` 是给“库里没有/过时/对不上”兜底的：`search` 搜 PRTS，`read` 读页面，`fix` 写修正，`learn_meme` 收新梗，`fetch_text` 下载剧情和档案原文，`sync_stories` 从游戏数据拉新活动剧情。`fix`/`learn_meme` 必须带 `source` 或 `url`，只改实体、事件、梗的已知字段，不碰剧情原文。这些都写到 `stateDir`（默认 `~/.dsh/ark-lore`）：修正在 `corrections.json`，新梗和新剧情在 `dynamic.json`，下载的原文在 `text/`，下次启动继续生效，插件更新也不会冲掉。
@@ -302,13 +308,13 @@ node 脚本/fetch-text.mjs --state /tmp/ark-lore   # 下载原文
 ARK_LORE_STATE=/tmp/ark-lore node --test 测试/*.mjs
 ```
 
-先跑 `npm install` 装 MCP SDK（测 MCP 入口要用）。原文没下载时，依赖原文的 7 条测试会跳过并说明原因；CI 会先下载，缺了就算失败。命令行查询默认读 `~/.dsh/ark-lore` 里的原文，可用 `ARK_LORE_STATE` 换。
+先跑 `npm install` 装 MCP SDK（测 MCP 入口要用）。原文没下载时，依赖原文的测试会跳过并说明原因；CI 会先下载，缺了就算失败。命令行查询默认读 `~/.dsh/ark-lore` 里的原文，可用 `ARK_LORE_STATE` 换。
 
 `lint` 有错误会返回非零；警告不拦。
 
 ## 上下文开销
 
-- 常驻的只有四个工具的定义和一句技能描述，约三百多 token。
+- 常驻的只有六个工具的定义（中英双语描述）和一句技能描述，约两千多 token。
 - 真查的时候一次几百到一千多字，有硬上限。
 - 不查就等于不在。对比「每次把世界观整本读一遍」，差两个数量级。
 

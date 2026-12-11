@@ -192,7 +192,7 @@ export interface Logger {
   warn?(message: string): void
 }
 
-/** 不依赖 DSH 的核心：加载数据，建好四个工具（ark_find / ark_read / ark_timeline / ark_web）。 */
+/** 不依赖 DSH 的核心：加载数据，建好六个工具（ark_find / ark_read / ark_timeline / ark_relations / ark_compare / ark_web）。 */
 export declare function createArkLore(config?: ArkLoreConfig, logger?: Logger): {
   corpus: Corpus
   tools: ArkLoreTool[]
