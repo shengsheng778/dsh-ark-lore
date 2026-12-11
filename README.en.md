@@ -58,7 +58,12 @@ npx -p dsh-ark-lore ark-lore read longmen full
 npx -p dsh-ark-lore ark-lore fetch            # download story/record text to your machine
 npx -p dsh-ark-lore ark-lore web              # build a single-file web viewer (./ark-lore-web)
 npx -p dsh-ark-lore ark-lore export           # export entities/events/memes/story index as JSON, CSV, JSONL
+npx -p dsh-ark-lore ark-lore persona Exusiai  # role-play persona card (Markdown, --format prompt, or --format tavern for chara_card_v2)
+npx -p dsh-ark-lore ark-lore quiz             # lore quiz: whose line is it, whose file, which Terra year, which nation
+npx -p dsh-ark-lore ark-lore daily            # "file of the day" text for group chats, --format xhs, --out for 1080x1440 SVG cards
 ```
+
+`persona`, the line/file quiz questions and the game-text kinds of `daily` quote downloaded game text and are generated on your machine only. The web viewer has the same three under **Play**. In an AI client, `ark_read <operator> view=persona` returns the role-play card.
 
 `web` and `export` leave out game text unless you pass `--with-text`; those copies are for personal use only. As a library: `import { createArkLore } from 'dsh-ark-lore'`, see [docs/API.md](docs/API.md) (Chinese) and `index.d.ts`.
 

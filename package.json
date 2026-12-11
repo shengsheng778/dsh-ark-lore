@@ -15,7 +15,10 @@
     "./mcp": "./源码/mcp.js",
     "./dataset": "./源码/dataset.js",
     "./web": "./源码/web.js",
-    "./cli": "./源码/cli.js"
+    "./cli": "./源码/cli.js",
+    "./persona": "./源码/persona.js",
+    "./quiz": "./源码/quiz.js",
+    "./daily": "./源码/daily.js"
   },
   "bin": {
     "dsh-ark-lore": "./mcp.js",
