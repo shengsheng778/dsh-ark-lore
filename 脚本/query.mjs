@@ -2,9 +2,13 @@
 import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
 
+import { homedir } from 'node:os'
+
 import { loadCorpus } from '../源码/load.js'
 
-const corpus = loadCorpus(fileURLToPath(new URL('../数据/', import.meta.url)))
+// 原文从 stateDir 读（默认 ~/.dsh/ark-lore，可用 ARK_LORE_STATE 换）
+const stateDir = process.env.ARK_LORE_STATE || resolve(homedir(), '.dsh', 'ark-lore')
+const corpus = loadCorpus(fileURLToPath(new URL('../数据/', import.meta.url)), { stateDir })
 const [command, ...rest] = process.argv.slice(2)
 const join = (values) => values.join(' ').trim()
 
