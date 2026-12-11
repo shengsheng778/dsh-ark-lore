@@ -29,6 +29,12 @@
     "ark-lore-update": "./脚本/check-update.mjs",
     "ark-lore": "./cli.js"
   },
+  "scripts": {
+    "check": "node --check index.js && node --check mcp.js && node --check cli.js",
+    "lint": "node 脚本/lint.mjs",
+    "fetch-text": "node 脚本/fetch-text.mjs",
+    "test": "npm run check && npm run lint && node --test"
+  },
   "files": [
     "index.js",
     "CHANGELOG.md",

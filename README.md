@@ -359,7 +359,7 @@ node 脚本/query.mjs read longmen full
 node 脚本/query.mjs timeline 1096 1098
 node 脚本/query.mjs around ev.1097-01.longmen 3
 node 脚本/fetch-text.mjs --state /tmp/ark-lore   # 下载原文
-ARK_LORE_STATE=/tmp/ark-lore node --test 测试/*.mjs
+ARK_LORE_STATE=/tmp/ark-lore npm test   # 语法检查 + lint + 全部测试
 ```
 
 先跑 `npm install` 装 MCP SDK（测 MCP 入口要用）。原文没下载时，依赖原文的测试会跳过并说明原因；CI 会先下载，缺了就算失败。命令行查询默认读 `~/.dsh/ark-lore` 里的原文，可用 `ARK_LORE_STATE` 换。
