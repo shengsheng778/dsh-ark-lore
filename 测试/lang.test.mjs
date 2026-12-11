@@ -61,8 +61,8 @@ function charword(lang) {
 }
 
 const STORY = {
-  zh: '[name="杜宾"]  ……我也希望是你的错觉。\n[name="杜宾"]  不过我们本来时间就不多。\n',
-  en: '[name="Dobermann"]  ...If only it was just you.\n[name="Dobermann"]  We never had much time anyway.\n[name="Dobermann"]  Extra line.\n',
+  zh: '[name="杜宾"]  ……也许只是你多心了。\n[name="杜宾"]  不过我们本来时间就不多。\n',
+  en: '[name="Dobermann"]  ...Perhaps you are overthinking it.\n[name="Dobermann"]  We never had much time anyway.\n[name="Dobermann"]  Extra line.\n',
 }
 
 function routes() {
@@ -141,7 +141,7 @@ test('剧情对照：句数对不上要说明，外服没上的要说明', async
   t.after(net.restore)
   const compare = new LangCompare(corpus, tempDir(t))
   const text = await compare.run({ id: 'story.obt.test.level_x', langs: 'en,ko' })
-  assert.match(text, /\[英文\] Dobermann：\.\.\.If only/)
+  assert.match(text, /\[英文\] Dobermann：\.\.\.Perhaps/)
   assert.match(text, /句数对不上/)
   assert.match(text, /韩服还没上这段剧情/)
 })
