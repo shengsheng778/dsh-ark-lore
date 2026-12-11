@@ -42,6 +42,13 @@ test('命令行：不写命令就是 find，--json 给结构化结果', async ()
   assert.equal(rows[0].kind, 'entity')
 })
 
+test('命令行：--kind 限定类型，写错报错', async () => {
+  assert.equal((await cli(['find', '龙门', '--kind', 'nope'])).code, 2)
+  const events = JSON.parse((await cli(['find', '龙门', '--kind', 'event', '--json'])).out)
+  assert.ok(events.every((row) => row.kind === 'event'))
+  assert.equal((await cli(['read', 'longmen', 'skills'])).code, 0)
+})
+
 test('命令行：read / timeline / canon / stats / 帮助', async () => {
   const read = await cli(['read', '龙门'])
   assert.equal(read.code, 0)
@@ -70,9 +77,11 @@ test('导出：默认不含原文，CSV 带 BOM、能转义', async (t) => {
   assert.ok(!existsSync(join(dir, 'records.json')))
   const data = JSON.parse(readFileSync(join(dir, 'ark-lore.json'), 'utf8'))
   assert.equal(data.meta.withText, false)
-  assert.equal(data.entities.length, corpus.stats().entities)
+  assert.equal(data.entities.length, corpus.entities.filter((row) => !row.generated).length)
   assert.ok(data.stories.every((row) => !row.lines && row.pending), '剧情只能有目录')
   assert.deepEqual(data.records, {})
+  assert.equal(data.gamedata, undefined, '技能/语音/敌人是下载的游戏数据，默认不导出')
+  assert.ok(data.entities.every((row) => !row.generated), '按游戏数据自动补的卡不算自带内容')
   const csv = readFileSync(join(dir, 'events.csv'), 'utf8')
   assert.ok(csv.startsWith('﻿id,time,title'))
   assert.equal(toCsv([{ a: 'x,"y"\nz', b: ['p', 'q'] }], ['a', 'b']), '﻿a,b\r\n"x,""y""\nz",p|q\r\n')
@@ -128,6 +137,10 @@ test('网页：默认不含原文，--with-text 才写 text.js', (t) => {
     assert.ok(!html.includes(line), '网页里混进了剧情原文')
     const record = [...corpus.records.values()][0]
     assert.ok(!html.includes(record.sections.at(-1).text.slice(0, 40)), '网页里混进了干员档案')
+    const voice = [...corpus.voices.values()].flat().find((row) => row.text.length > 16)
+    assert.ok(!html.includes(voice.text.slice(0, 16)), '网页里混进了干员语音')
+    const enemy = corpus.enemies.find((row) => row.description && row.description.length > 16)
+    assert.ok(!html.includes(enemy.description.slice(0, 16)), '网页里混进了敌人图鉴')
     buildWeb(corpus, dir, { withText: true })
     assert.ok(readFileSync(join(dir, 'text.js'), 'utf8').includes(JSON.stringify(line).slice(1, -1).slice(0, 10)))
     buildWeb(corpus, dir, {})

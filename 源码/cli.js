@@ -15,8 +15,11 @@ const HELP = `方舟记忆库 · 命令行
 
 查询
   find <问句>                    按名字、别名、关键词找，返回候选 id
-  read <id|名字> [summary|full|context|records]
-                                 读一条：设定、事件、梗、剧情、干员档案
+      --kind any|entity|event|meme|story|enemy|line
+                                 限定类型；line 在剧情台词和干员语音里搜原句
+      --speaker <名字>             配合 --kind line，只看某人说的
+  read <id|名字> [summary|full|context|records|skills|voice]
+                                 读一条：设定、事件、梗、剧情、敌人、干员档案/技能/语音
   timeline [起] [止] [势力]       按泰拉历查，例：timeline 1097 1098 龙门
   around <事件id> [条数]         看某个事件前后
   canon                          泰拉常识卡
@@ -37,7 +40,7 @@ const HELP = `方舟记忆库 · 命令行
   -h, --help                     看这份说明
   -v, --version                  版本号`
 
-const VALUE_OPTIONS = new Set(['--state', '--data', '--format'])
+const VALUE_OPTIONS = new Set(['--state', '--data', '--format', '--kind', '--speaker'])
 const FLAG_OPTIONS = new Set(['--json', '--with-text', '-h', '--help', '-v', '--version'])
 
 export function parseArgs(argv) {
@@ -60,6 +63,21 @@ export function parseArgs(argv) {
     }
   }
   return { positional, options }
+}
+
+const FIND_KINDS = ['any', 'entity', 'event', 'meme', 'story', 'enemy', 'line']
+const READ_VIEWS = ['summary', 'full', 'context', 'records', 'skills', 'voice']
+
+// 核心返回的提示是写给模型的（ark_read …），命令行里换成对应命令
+function cliText(text) {
+  return String(text)
+    .replace(/ark_web action=fetch_text/g, 'ark-lore fetch')
+    .replace(/ark_read <id>/g, 'ark-lore read <id>')
+    .replace(/ark_timeline around=<id>/g, 'ark-lore around <id>')
+    .replace(/ark_read (\S+) view=(\w+)/g, 'ark-lore read $1 $2')
+    .replace(/ark_read (\S+)/g, 'ark-lore read $1')
+    .replace(/（view=(\w+) ([^）]*)）/g, '（加 $1 参数$2）')
+    .replace(/view=(\w+)/g, '加 $1 参数')
 }
 
 const COMMANDS = new Set(['find', 'read', 'timeline', 'around', 'canon', 'stats', 'fetch', 'export', 'web', 'help'])
@@ -104,8 +122,15 @@ export async function run(argv, { out = (text) => process.stdout.write(`${text}\
         err('要查什么？例：ark-lore find 黑角')
         return 2
       }
-      const result = corpus.find(text, 'any', 10)
-      out(options.json ? JSON.stringify(result.rows.map(({ kind, id, name, score }) => ({ kind, id, name, score: Math.round(score * 10) / 10 })), null, 2) : result.text.replaceAll('ark_read <id>', 'ark-lore read <id>').replaceAll('ark_timeline around=<id>', 'ark-lore around <id>'))
+      const kind = options.kind ?? 'any'
+      if (!FIND_KINDS.includes(kind)) {
+        err(`--kind 只能是 ${FIND_KINDS.join('、')}，不认识「${kind}」`)
+        return 2
+      }
+      const result = corpus.find(text, kind, 10, { speaker: options.speaker })
+      out(options.json
+        ? JSON.stringify(result.rows.map(({ line, ...row }) => ({ ...row, ...(row.score != null ? { score: Math.round(row.score * 10) / 10 } : {}) })), null, 2)
+        : cliText(result.text))
       return result.rows.length ? 0 : 1
     }
     case 'read': {
@@ -114,14 +139,14 @@ export async function run(argv, { out = (text) => process.stdout.write(`${text}\
         err('读哪一条？例：ark-lore read longmen')
         return 2
       }
-      if (!['summary', 'full', 'context', 'records'].includes(view)) {
-        err(`view 只能是 summary、full、context、records，不认识「${view}」`)
+      if (!READ_VIEWS.includes(view)) {
+        err(`view 只能是 ${READ_VIEWS.join('、')}，不认识「${view}」`)
         return 2
       }
       const resolved = corpus.resolveId(id)
       const body = corpus.read(id, view, 1e6)
       if (options.json) out(JSON.stringify({ id: resolved, view, text: body }, null, 2))
-      else out(body.replaceAll('ark_web action=fetch_text', 'ark-lore fetch').replaceAll('view=records 查看', `ark-lore read ${id} records 查看`).replaceAll('view=full 读全', `ark-lore read ${id} full 读全`))
+      else out(cliText(body))
       return resolved ? 0 : 1
     }
     case 'timeline': {

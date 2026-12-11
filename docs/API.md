@@ -40,9 +40,9 @@ console.log(corpus.timeline({ from: '1097', to: '1097-02', faction: '龙门' }))
 
 | 方法 | 返回 | 说明 |
 | --- | --- | --- |
-| `find(query, kind = 'any', limit = 6)` | `{ text, rows }` | 按名字、别名、关键词找。`kind` 可选 `entity`、`event`、`meme`、`story`。`rows` 每条有 `kind`、`id`、`name`、`score`、`line` |
+| `find(query, kind = 'any', limit = 6, { speaker })` | `{ text, rows }` | 按名字、别名、关键词找。`kind` 可选 `entity`、`event`、`meme`、`story`、`enemy`；`line` 在剧情台词和干员语音里搜原句（`speaker` 限定说话人）。`rows` 每条有 `kind`、`id`，普通结果还有 `name`、`score`、`line`，`line` 结果有 `speaker`、`text` |
 | `resolveId(value)` | `string \| null` | 名字、别名、id → id |
-| `read(idOrName, view = 'summary', maxChars = 1600)` | `string` | 排好版的文字。`view`：`summary` 摘要，`full` 全文，`context` 带前后时间线，`records` 干员档案 |
+| `read(idOrName, view = 'summary', maxChars = 1600)` | `string` | 排好版的文字。`view`：`summary` 摘要，`full` 全文，`context` 带前后时间线，`records` 干员档案，`skills` 技能/天赋/模组，`voice` 语音。剧情可以读 `剧情id#句号` 看那句前后 |
 | `timeline({ from, to, around, faction, limit })` | `string` | 泰拉历时间线。`from`/`to` 写 `1096`、`1097-01`；`around` 传事件 id |
 | `stats()` | 对象 | 实体、事件、梗、剧情、档案各多少，原文还有多少没下载 |
 | `lint()` | `{ errors, warnings }` | 数据检查 |
@@ -62,6 +62,7 @@ console.log(corpus.timeline({ from: '1097', to: '1097-02', faction: '龙门' }))
 | `stories` / `storyById` | `Story[]` / `Map` | 剧情段落。没下载原文时 `lines` 为空、`pending` 为 `true` |
 | `records` | `Map<实体id, { sections }>` | 干员档案，下载原文后才有 |
 | `pendingRecords` | `Set<实体id>` | 有档案但还没下载的 |
+| `operators` / `voices` / `enemies` | `Map` / `Map` / 数组 | 技能、语音、敌人图鉴，下载后才有；键是游戏内的 charId |
 
 字段的完整定义见 [`index.d.ts`](../index.d.ts)。
 
@@ -73,9 +74,9 @@ const events = corpus.events.filter((event) => event.entities.includes(reunion.i
 for (const event of events) console.log(event.time.year, event.title)
 ```
 
-## 剧情和档案原文
+## 剧情、档案、技能、语音、敌人
 
-原文是游戏的东西，不随包分发。第一次用前下载到 `stateDir`：
+这些是游戏的东西，不随包分发。第一次用前下载到 `stateDir`：
 
 ```bash
 npx -p dsh-ark-lore ark-lore fetch
@@ -109,7 +110,7 @@ const { text } = await tool.execute(JSON.parse(call.arguments))
 | --- | --- |
 | `dsh-ark-lore` | `createArkLore`、`migrateState`，以及 DSH 插件的 `apply` |
 | `dsh-ark-lore/mcp` | `createMcpServer(config, { version, logger })`：自己托管 MCP 服务 |
-| `dsh-ark-lore/dataset` | `snapshot(corpus, { withText })` 纯数据快照；`exportDataset(corpus, dir, { format, withText })` 导出文件；`toCsv(rows, columns)` |
+| `dsh-ark-lore/dataset` | `snapshot(corpus, { withText })` 纯数据快照（`withText` 时带上 `gamedata`）；`exportDataset(corpus, dir, { format, withText })` 导出文件；`toCsv(rows, columns)` |
 | `dsh-ark-lore/web` | `buildWeb(corpus, dir, { withText })` 生成网页版 |
 | `dsh-ark-lore/cli` | `run(argv, { out, err })` 命令行本体，方便嵌到别的工具里 |
 

@@ -22,7 +22,8 @@
   --ease: cubic-bezier(.2, .8, .2, 1);
   --stripe: repeating-linear-gradient(45deg, var(--warn) 0 6px, #111 6px 12px);
   --stripe-soft: repeating-linear-gradient(45deg, var(--line) 0 1px, transparent 1px 8px);
-  --serif: "Noto Serif SC", "Source Han Serif SC", "思源宋体", "Songti SC", "SimSun", serif;
+  /* 没装思源宋体就退到黑体，不退到点阵味重的 SimSun */
+  --serif: "Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN", "思源宋体", "Songti SC", "Noto Sans SC", "Microsoft YaHei", serif;
   --sans: "Noto Sans SC", "Source Han Sans SC", "思源黑体", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --label: "Oswald", "Barlow Condensed", "Bahnschrift", "Arial Narrow", "Roboto Condensed", var(--sans);
   --mono: "JetBrains Mono", "Bender", "Cascadia Mono", "Consolas", ui-monospace, monospace;
@@ -256,7 +257,24 @@ a.tag:hover { background: var(--text); color: var(--bg); text-decoration: none; 
   border: 1px solid var(--line-strong);
   background: var(--bg);
 }
-.card-title { font-family: var(--serif); font-weight: 600; font-size: 32px; line-height: 1.25; margin: 10px 0 8px; }
+.card-title { font-family: var(--serif); font-weight: 600; font-size: 32px; line-height: 1.25; margin: 10px 0 8px; position: relative; width: fit-content; max-width: 100%; }
+/* 标题出现：一条色块从左扫过再露出文字 */
+.enter .card-title, .enter .display { animation: reveal 360ms var(--ease) both; }
+.enter .card-title::after, .enter .display::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--text);
+  transform-origin: left;
+  animation: sweep 360ms var(--ease) both;
+  pointer-events: none;
+}
+@keyframes reveal { 0%, 45% { color: transparent; } 100% { color: inherit; } }
+@keyframes sweep { 0% { transform: scaleX(0); } 45% { transform: scaleX(1); transform-origin: left; } 46% { transform-origin: right; } 100% { transform: scaleX(0); transform-origin: right; } }
+/* 首页进场：两帧 RGB 错位，只此一处 */
+.enter .display { text-shadow: none; }
+.glitch { animation: glitch 150ms steps(2) 380ms 1 both; }
+@keyframes glitch { 0% { text-shadow: 2px 0 rgba(229, 56, 74, .7), -2px 0 rgba(35, 180, 240, .7); } 50% { text-shadow: -2px 0 rgba(229, 56, 74, .7), 2px 0 rgba(35, 180, 240, .7); } 100% { text-shadow: none; } }
 .card-meta { color: var(--text-2); font-size: 13px; line-height: 1.6; }
 .summary {
   font-size: 16px;
@@ -348,7 +366,29 @@ a.tag:hover { background: var(--text); color: var(--bg); text-decoration: none; 
 .empty .label { display: block; margin-bottom: 8px; }
 
 /* 首页 */
-.home .display { font-family: var(--serif); font-weight: 600; font-size: 48px; line-height: 1.1; margin: 14px 0 16px; }
+.home .display { font-family: var(--serif); font-weight: 600; font-size: 48px; line-height: 1.1; margin: 14px 0 16px; position: relative; width: fit-content; }
+/* 档案卡：抬起的底、1px 边、右上切角、左侧竖条，悬停时边框变亮、角标外移 */
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 12px 0 28px; }
+.archive-card {
+  position: relative;
+  display: block;
+  padding: 14px 16px 16px 18px;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  color: var(--text);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  transition: border-color 120ms ease-out;
+  animation: enter 200ms var(--ease) both;
+}
+.archive-card:nth-child(2) { animation-delay: 40ms; }
+.archive-card:nth-child(3) { animation-delay: 80ms; }
+.archive-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--line-strong); transition: background 120ms ease-out; }
+.archive-card::after { content: ""; position: absolute; right: 14px; bottom: 10px; width: 6px; height: 6px; border: 1px solid var(--line-strong); transition: transform 120ms ease-out; }
+.archive-card:hover { text-decoration: none; border-color: var(--line-strong); }
+.archive-card:hover::before { background: var(--accent); }
+.archive-card:hover::after { transform: translate(2px, 2px); }
+.archive-card h3 { font-weight: 500; font-size: 17px; line-height: 1.4; margin: 8px 0 6px; }
+.archive-card p { margin: 0; font-size: 13px; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .home p { max-width: 38em; }
 .home .stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 30px 0; border: 1px solid var(--line); }
 .home .stat { padding: 16px 18px; border-right: 1px solid var(--line); }
@@ -377,7 +417,9 @@ a.tag:hover { background: var(--text); color: var(--bg); text-decoration: none; 
 .foot a { color: var(--text-2); }
 
 @media (prefers-reduced-motion: reduce) {
-  .enter { animation: fade 160ms ease-out both; }
+  .enter, .archive-card, .tab-body { animation: fade 160ms ease-out both; }
+  .enter .card-title, .enter .display, .glitch { animation: none; }
+  .enter .card-title::after, .enter .display::after { display: none; }
   * { transition: none !important; }
 }
 
@@ -401,6 +443,7 @@ a.tag:hover { background: var(--text); color: var(--bg); text-decoration: none; 
   .back { display: inline-flex; align-items: center; margin-bottom: 16px; height: 30px; }
   .card-title { font-size: 26px; }
   .home .display { font-size: 32px; }
+  .cards { grid-template-columns: 1fr; }
   .home .stats { grid-template-columns: repeat(2, 1fr); }
   .home .stat:nth-child(2) { border-right: none; }
   .home .stat:nth-child(-n+2) { border-bottom: 1px solid var(--line); }

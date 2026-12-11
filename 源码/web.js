@@ -50,7 +50,7 @@ export function buildWeb(corpus, outDir, { withText = false, version = '' } = {}
     const full = snapshot(corpus, { withText: true, version })
     const stories = {}
     for (const row of full.stories) if (row.lines) stories[row.id] = row.lines
-    const text = `// 本机下载的游戏原文，只供自己用，不要上传或公开。\nwindow.ARK_TEXT = ${jsonSafe({ stories, records: full.records })};\n`
+    const text = `// 本机下载的游戏原文，只供自己用，不要上传或公开。\nwindow.ARK_TEXT = ${jsonSafe({ stories, records: full.records, gamedata: full.gamedata })};\n`
     writeFileSync(textFile, text)
     files.push('text.js')
     bytes += Buffer.byteLength(text)

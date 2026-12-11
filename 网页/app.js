@@ -25,7 +25,9 @@
     records: (TEXT && TEXT.records) || {},
     chapters: DATA.chapters,
     pendingRecords: DATA.recordIds || [],
+    gamedata: (TEXT && TEXT.gamedata) || {},
   })
+  const enemyMap = corpus.enemyById || new Map()
 
   // ---------- 小工具 ----------
   const $ = (id) => document.getElementById(id)
@@ -42,7 +44,7 @@
     }
     return time.month ? `${pre}${time.year}-${pad(time.month)}` : `${pre}${time.year}`
   }
-  const EN = { person: 'Operator', faction: 'Faction', concept: 'Concept', event: 'Timeline', story: 'Story', meme: 'Meme', nation: 'Nation', city: 'City', org: 'Faction', canon: 'Canon' }
+  const EN = { enemy: 'Enemy', person: 'Operator', faction: 'Faction', concept: 'Concept', event: 'Timeline', story: 'Story', meme: 'Meme', nation: 'Nation', city: 'City', org: 'Faction', canon: 'Canon' }
   const TYPE = { nation: '国家', city: '城市', org: '组织', person: '人物', concept: '概念' }
   const MEME_KIND = { nickname: '外号', voice: '语音', story: '剧情', gameplay: '玩法', community: '社区' }
   const CONF = { high: '高', medium: '中', low: '低', pending: '待核' }
@@ -54,10 +56,11 @@
     if (corpus.eventById.has(id)) return 'event'
     if (corpus.memeById.has(id)) return 'meme'
     if (corpus.storyById.has(id)) return 'story'
+    if (enemyMap.has(id)) return 'enemy'
     return null
   }
   const nameOf = (id) => {
-    const e = corpus.byId.get(id) || corpus.eventById.get(id) || corpus.memeById.get(id) || corpus.storyById.get(id)
+    const e = corpus.byId.get(id) || corpus.eventById.get(id) || corpus.memeById.get(id) || corpus.storyById.get(id) || enemyMap.get(id)
     return e ? (e.name || e.title || e.term) : id
   }
 
@@ -107,6 +110,8 @@
     { key: 'story', label: '剧情', rows: corpus.stories },
     { key: 'meme', label: '梗', rows: corpus.memes },
   ]
+  // 敌人图鉴是下载的游戏数据，只有带原文生成时才有
+  if (corpus.enemies && corpus.enemies.length) CATS.push({ key: 'enemy', label: '敌人', rows: corpus.enemies })
   const catByKey = Object.fromEntries(CATS.map((c) => [c.key, c]))
 
   function renderSide() {
@@ -138,6 +143,7 @@
   )
   const rowHtml = (row) => {
     if (row.term) return itemHtml(row.id, row.term, row.meaning, MEME_KIND[row.kind])
+    if (enemyMap.has(row.id)) return itemHtml(row.id, row.name, row.description, row.level)
     if (row.lines) return itemHtml(row.id, row.title, row.pending ? row.chapter : `${row.chapter} · ${row.lines.length} 句`)
     if (row.time) return itemHtml(row.id, row.title, row.summary && row.summary !== row.title ? `${dateOf(row.time)} · ${row.summary}` : dateOf(row.time))
     return itemHtml(row.id, row.name, row.summary, row.type !== 'person' ? TYPE[row.type] : '')
@@ -148,6 +154,7 @@
     if (cat === 'event') return `${row.time.year} 年`
     if (cat === 'story') return row.chapter || '其他'
     if (cat === 'meme') return MEME_KIND[row.kind]
+    if (cat === 'enemy') return row.level || '其他'
     return ''
   }
   const matches = (row, needle) => {
@@ -169,7 +176,8 @@
       const label = { entity: '', event: '事件', meme: '梗', story: '剧情' }
       box.innerHTML = head + rows.map((hit) => {
         const kind = kindOf(hit.id)
-        const row = corpus.byId.get(hit.id) || corpus.eventById.get(hit.id) || corpus.memeById.get(hit.id) || corpus.storyById.get(hit.id)
+        const row = corpus.byId.get(hit.id) || corpus.eventById.get(hit.id) || corpus.memeById.get(hit.id) || corpus.storyById.get(hit.id) || enemyMap.get(hit.id)
+        if (kind === 'enemy') return itemHtml(hit.id, row.name, row.description, '敌人')
         if (kind === 'entity') return itemHtml(hit.id, row.name, row.summary, TYPE[row.type])
         if (kind === 'event') return itemHtml(hit.id, row.title, `${dateOf(row.time)} · ${row.summary}`, label.event)
         if (kind === 'meme') return itemHtml(hit.id, row.term, row.meaning, label.meme)
@@ -204,7 +212,7 @@
       }
       parts.push(rowHtml(row))
     }
-    if (rows.length > state.shown) parts.push(`<button class="btn btn-ghost more" id="more">再显示 ${Math.min(300, rows.length - state.shown)} 条（共 ${rows.length}）</button>`)
+    if (rows.length > state.shown) parts.push(`<button class="btn btn-ghost more" id="more">More + ${Math.min(300, rows.length - state.shown)} / ${rows.length}</button>`)
     if (!rows.length) parts.push('<div class="empty"><span class="label">No data</span>这一类里没有匹配的。</div>')
     const scroll = box.scrollTop
     box.innerHTML = head + parts.join('')
@@ -250,9 +258,12 @@
     const text = TEXT ? `${s.stories - s.storiesPending} 段剧情原文、${s.records} 份干员档案（本机）` : '剧情只有目录，原文需本机下载'
     const tries = ['龙门', '整合运动', '黑角', '切城事件', '刀客塔', '1097']
     const stat = (label, value) => `<div class="stat"><span class="label">${label}</span><b>${value}</b></div>`
-    return `<div class="home"><span class="label">Terra Archive · ${esc(s.dataVersion || 'Index')}</span><h1 class="display">方舟记忆库</h1>`
+    const latest = corpus.events.slice(-3).reverse()
+    const card = (ev, i) => `<a class="archive-card" href="#cat=event&id=${encodeURIComponent(ev.id)}"><span class="label">File ${no(i + 1)} · ${esc(dateOf(ev.time))}</span><h3>${esc(ev.title)}</h3><p>${esc(ev.factions.join(' / '))}</p></a>`
+    return `<div class="home"><span class="label">Terra Archive · ${esc(s.dataVersion || 'Index')}</span><h1 class="display glitch">方舟记忆库</h1>`
       + '<p>《明日方舟》世界观资料：势力、人物、泰拉历时间线、剧情目录和社区梗。搜索和 AI 插件里的 <code>ark_find</code> 是同一套逻辑。</p>'
       + `<div class="stats">${stat('Entities', s.entities)}${stat('Events', s.events)}${stat('Stories', s.stories)}${stat('Memes', s.memes)}</div>`
+      + `<div class="section-title"><span class="label">Latest</span><h3>时间线最新</h3></div><div class="cards">${latest.map(card).join('')}</div>`
       + `<div class="try"><span class="label">Try</span>${tries.map((t) => `<a class="tag" href="#q=${encodeURIComponent(t)}">${esc(t)}</a>`).join('')}</div>`
       + `<p class="card-meta">${esc(text)}</p>`
       + (TEXT ? '<div class="notice"><span class="label">Notice</span>这一份带着本机下载的游戏原文，只给自己看，别上传到网上。</div>' : '')
@@ -263,8 +274,10 @@
     const record = corpus.records.get(e.id)
     const hasRecord = record || corpus.pendingRecords.has(e.id)
     const related = corpus.events.filter((ev) => ev.entities.includes(e.id)).sort((a, b) => b.index - a.index)
+    const operator = typeof corpus._isOperator === 'function' && corpus._isOperator(e)
     const tabs = [['info', '概要']]
     if (hasRecord) tabs.push(['records', '档案'])
+    if (operator) tabs.push(['skills', '技能'], ['voice', '语音'])
     if (related.length) tabs.push(['events', `相关事件 ${related.length}`])
     if (!tabs.some(([key]) => key === tab)) tab = 'info'
     let body = ''
@@ -283,6 +296,9 @@
         ? '<div class="paper">' + record.sections.map((s, i) => `${section(i + 1, s.title)}<div class="body">${esc(s.text)}</div>`).join('')
           + (record.source ? `<p class="card-meta">出处：${esc(record.source)}</p>` : '') + '</div>'
         : `<div class="notice">${NO_TEXT}</div>`
+    } else if (tab === 'skills' || tab === 'voice') {
+      const ready = tab === 'skills' ? corpus.operators && corpus.operators.size : corpus.voices && corpus.voices.size
+      body = ready ? gameText(corpus.read(e.id, tab, 1e6)) : `<div class="notice">${NO_TEXT}</div>`
     } else {
       body = `<ul class="ev-list">${related.map((ev) => evItem(ev)).join('')}</ul>`
     }
@@ -338,6 +354,21 @@
       + nav + body
   }
 
+  // 核心排好版的文字（技能、语音、敌人）：去掉第一行标题和给模型看的提示，放进纸感面板
+  function gameText(text) {
+    const lines = String(text).split('\n').filter((line) => !line.startsWith('（以下是游戏原文'))
+    const body = lines.slice(1).join('\n').replace(/\s*\n?出处：[^\n]*$/, '')
+    const source = (String(text).match(/出处：([^\n]*)$/) || [])[1]
+    return `<div class="paper"><div class="section-title"><span class="label">${esc(lines[0].replace(/[【】]/g, ' ').trim())}</span></div><div class="body">${esc(body)}</div>`
+      + (source ? `<p class="card-meta">出处：${esc(source)}</p>` : '') + '</div>'
+  }
+
+  function enemyHtml(en) {
+    return `${back}${head(`Enemy · <span class="num">${esc(en.index || en.id)}</span>`, en.name, esc([en.level, en.index && `编号 ${en.index}`].filter(Boolean).join(' · ')))}`
+      + `<div class="notice"><span class="label">Notice</span>敌人图鉴来自本机下载的游戏数据，仅供自己查阅。</div>`
+      + gameText(corpus.read(en.id, 'full', 1e6))
+  }
+
   function canonHtml() {
     return `${back}${head('Canon · Card', '泰拉常识', '模型聊方舟前先看的一页纸')}<div class="body">${esc(corpus.canon)}</div>`
   }
@@ -353,6 +384,7 @@
     else if (kind === 'event') box.innerHTML = `<div>${eventHtml(corpus.eventById.get(id))}</div>`
     else if (kind === 'meme') box.innerHTML = `<div>${memeHtml(corpus.memeById.get(id))}</div>`
     else if (kind === 'story') box.innerHTML = `<div>${storyHtml(corpus.storyById.get(id))}</div>`
+    else if (kind === 'enemy') box.innerHTML = `<div>${enemyHtml(enemyMap.get(id))}</div>`
     else box.innerHTML = `<div>${back}<div class="empty"><span class="label">No data</span>没有「${esc(id)}」这一条。</div></div>`
     box.firstElementChild?.classList.add('enter')
     document.title = kind && kind !== 'canon' ? `${nameOf(id)} · 方舟记忆库` : kind === 'canon' ? '泰拉常识 · 方舟记忆库' : '方舟记忆库'
