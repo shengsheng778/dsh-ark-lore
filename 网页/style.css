@@ -243,7 +243,8 @@ a.tag:hover { background: var(--text); color: var(--bg); text-decoration: none; 
 
 /* ---------- 详情 ---------- */
 .detail { padding: 34px 48px 64px; }
-.detail > * { max-width: 760px; }
+.detail > div > :not(.band):not(.hero) { max-width: 760px; }
+.detail { --tc: var(--accent); }
 .enter { animation: enter 200ms var(--ease) both; }
 @keyframes enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 .card-head { position: relative; padding-bottom: 18px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
@@ -416,6 +417,128 @@ a.tag:hover { background: var(--text); color: var(--bg); text-decoration: none; 
 }
 .foot a { color: var(--text-2); }
 
+/* ---------- 封面式标题区（学活动 KV：双语标题 + 细线 + 每个势力一套纹理） ---------- */
+:root { --band-bg: #0E0E0F; --band-ink: rgba(255, 255, 255, .1); }
+:root[data-theme="light"] { --band-bg: #E6EBED; --band-ink: rgba(20, 24, 26, .55); }
+.band, .hero {
+  position: relative;
+  margin: -34px -48px 0;
+  padding: 64px 48px 30px;
+  min-height: 250px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: var(--band-bg);
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
+  isolation: isolate;
+}
+.band-fx, .hero-fx { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.band-fx::before, .band-fx::after { content: ""; position: absolute; }
+.band-code { position: absolute; left: 48px; top: 26px; }
+.band .back { position: absolute; right: 18px; top: 18px; margin: 0; }
+.band .card-title { font-size: 52px; font-weight: 800; letter-spacing: .04em; line-height: 1.1; margin: 0; }
+.band .card-meta { margin-top: 14px; }
+.band-sub { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
+.band-sub .rule { flex: 0 0 120px; height: 1px; background: var(--line-strong); opacity: .6; }
+.band-sub em { font-family: Georgia, "Times New Roman", var(--serif); font-style: italic; font-size: 19px; letter-spacing: .03em; color: var(--text); opacity: .85; }
+.band + .chips, .band + .summary, .band + .tabs, .band + p, .band + .body, .band + .notice, .band + .paper { margin-top: 22px; }
+/* 默认：网点 + 主题色暗晕 */
+.band[data-tex="halftone"] .band-fx, .hero-fx {
+  background: radial-gradient(ellipse 55% 90% at 82% 40%, color-mix(in srgb, var(--tc) 22%, transparent), transparent 70%);
+}
+.band[data-tex="halftone"] .band-fx::before, .hero-fx::before {
+  content: ""; position: absolute; right: -60px; top: -80px; width: 640px; height: 640px;
+  background: radial-gradient(circle, var(--tc) 1.1px, transparent 1.6px) 0 0 / 9px 9px;
+  -webkit-mask: radial-gradient(circle at 60% 45%, #000 0, transparent 62%); mask: radial-gradient(circle at 60% 45%, #000 0, transparent 62%);
+  opacity: .32;
+}
+/* 乌萨斯一路：红色斜带 + 颗粒 */
+.band[data-tex="ribbon"] .band-fx { background: linear-gradient(105deg, transparent 0 48%, color-mix(in srgb, var(--tc) 18%, transparent) 48%); }
+.band[data-tex="ribbon"] .band-fx::before { left: 50%; right: -40px; top: 48px; height: 38px; background: var(--tc); transform: rotate(-8deg); }
+.band[data-tex="ribbon"] .band-fx::after { left: 60%; right: -40px; top: 112px; height: 10px; background: var(--tc); opacity: .55; transform: rotate(-8deg); }
+.band[data-tex="ribbon"] .band-fx { -webkit-mask: radial-gradient(circle, #000 1.2px, rgba(0,0,0,.82) 1.6px) 0 0 / 4px 4px; }
+.band[data-tex="ribbon"] .card-title { text-shadow: 3px 0 0 color-mix(in srgb, var(--tc) 55%, transparent); }
+/* 炎一路：远山 + 竖格 + 印章 */
+.band[data-tex="ink"] .band-fx { background: linear-gradient(90deg, color-mix(in srgb, var(--text) 7%, transparent) 1px, transparent 1px) 0 0 / 48px 48px; }
+.band[data-tex="ink"] .band-fx::before {
+  right: 0; bottom: 0; width: 62%; height: 75%;
+  background: linear-gradient(180deg, var(--band-ink), transparent 95%);
+  clip-path: polygon(0 100%, 16% 55%, 28% 72%, 46% 22%, 60% 58%, 72% 36%, 100% 66%, 100% 100%);
+}
+.band[data-tex="ink"] .band-fx::after {
+  right: 0; bottom: 0; width: 40%; height: 45%;
+  background: var(--band-ink); opacity: .7;
+  clip-path: polygon(0 100%, 30% 40%, 52% 70%, 78% 30%, 100% 55%, 100% 100%);
+}
+.band .seal {
+  position: absolute; right: 64px; top: 40px; width: 48px; height: 48px;
+  border: 2px solid var(--tc); color: var(--tc);
+  display: grid; place-items: center; text-align: center;
+  font-family: var(--serif); font-weight: 900; font-size: 17px; line-height: 1.05;
+}
+/* 维多利亚、拉特兰一路：同心圆 + 放射细线 */
+.band[data-tex="ornate"] .band-fx::before {
+  right: -120px; top: 50%; width: 460px; height: 460px; transform: translateY(-50%); border-radius: 50%;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--tc) 40%, transparent) 0 .4deg, transparent .4deg 6deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 34%, #000 35% 70%, transparent 71%); mask: radial-gradient(circle, transparent 0 34%, #000 35% 70%, transparent 71%);
+}
+.band[data-tex="ornate"] .band-fx::after {
+  right: -40px; top: 50%; width: 300px; height: 300px; transform: translateY(-50%); border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--tc) 70%, transparent); box-shadow: 0 0 0 14px var(--band-bg), 0 0 0 15px color-mix(in srgb, var(--tc) 35%, transparent);
+}
+/* 叙拉古一路：黑色斜切 + 一道细红线 */
+.band[data-tex="noir"] .band-fx { background: linear-gradient(115deg, transparent 0 55%, rgba(0, 0, 0, .55) 55%), repeating-linear-gradient(90deg, transparent 0 22px, var(--line) 22px 23px); }
+:root[data-theme="light"] .band[data-tex="noir"] .band-fx { background: linear-gradient(115deg, transparent 0 55%, #2B2B2D 55%), repeating-linear-gradient(90deg, transparent 0 22px, var(--line) 22px 23px); }
+.band[data-tex="noir"] .band-fx::before { left: 0; right: 0; bottom: 64px; height: 2px; background: var(--tc); }
+.band[data-tex="noir"] .band-fx::after { right: 48px; top: 26px; width: 10px; height: 10px; background: var(--tc); }
+/* 哥伦比亚、莱茵一路：蓝图网格 + 准星 */
+.band[data-tex="grid"] .band-fx {
+  background:
+    linear-gradient(color-mix(in srgb, var(--tc) 22%, transparent) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, color-mix(in srgb, var(--tc) 22%, transparent) 1px, transparent 1px) 0 0 / 24px 24px;
+  -webkit-mask: linear-gradient(90deg, transparent 30%, #000 85%); mask: linear-gradient(90deg, transparent 30%, #000 85%);
+}
+.band[data-tex="grid"] .band-fx::before { right: 120px; top: 40px; width: 140px; height: 140px; border: 1px solid var(--tc); border-radius: 50%; }
+.band[data-tex="grid"] .band-fx::after { right: 189px; top: 20px; width: 1px; height: 180px; background: var(--tc); box-shadow: -70px 70px 0 -0px transparent; }
+/* 谢拉格一路：雪线 */
+.band[data-tex="snow"] .band-fx { background: repeating-linear-gradient(-30deg, transparent 0 10px, color-mix(in srgb, var(--tc) 12%, transparent) 10px 11px); -webkit-mask: linear-gradient(90deg, transparent 35%, #000); mask: linear-gradient(90deg, transparent 35%, #000); }
+.band[data-tex="snow"] .band-fx::before { right: 0; bottom: 0; width: 60%; height: 80%; background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 35%, transparent), transparent); clip-path: polygon(0 100%, 35% 18%, 50% 45%, 64% 8%, 100% 70%, 100% 100%); }
+/* 萨尔贡一路：切开的落日 */
+.band[data-tex="sun"] .band-fx::before {
+  right: 60px; bottom: -120px; width: 300px; height: 300px; border-radius: 50%;
+  background: linear-gradient(180deg, var(--tc), color-mix(in srgb, var(--tc) 30%, transparent));
+  -webkit-mask: repeating-linear-gradient(180deg, #000 0 14px, transparent 14px 20px); mask: repeating-linear-gradient(180deg, #000 0 14px, transparent 14px 20px);
+  opacity: .75;
+}
+/* 伊比利亚、阿戈尔一路：水纹 */
+.band[data-tex="deep"] .band-fx { background: repeating-radial-gradient(circle at 85% 120%, transparent 0 14px, color-mix(in srgb, var(--tc) 30%, transparent) 14px 15px); -webkit-mask: linear-gradient(90deg, transparent 30%, #000); mask: linear-gradient(90deg, transparent 30%, #000); }
+.detail .tabs button[aria-selected="true"] { color: var(--tc); box-shadow: inset 0 -2px var(--tc); }
+.detail .summary { border-left-color: var(--tc); }
+
+/* 首页封面 */
+.hero { min-height: 470px; padding-top: 90px; }
+.hero .ring { position: absolute; border: 1px solid var(--line); border-radius: 50%; }
+.hero .r1 { width: 620px; height: 620px; right: -120px; top: -150px; }
+.hero .r2 { width: 420px; height: 420px; right: -20px; top: -50px; border-style: dashed; }
+.hero-code { position: absolute; left: 48px; top: 28px; }
+.hero-no { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.hero-no i { width: 48px; height: 1px; background: var(--tc); }
+.hero-no .label { color: var(--tc); }
+.home .hero .display { font-size: 76px; font-weight: 800; letter-spacing: .05em; line-height: 1.05; margin: 0; }
+.home .band-sub .rule { flex-basis: 260px; }
+.home .band-sub em { font-size: 24px; }
+.quote { position: relative; margin: 34px 0 0; padding-left: 40px; max-width: 34em; color: var(--text-2); font-size: 14px; line-height: 1.9; }
+.quote::before { content: "\201C"; position: absolute; left: 0; top: -18px; font: 64px/1 Georgia, serif; color: var(--tc); }
+.home .hero .stats { display: flex; border: 0; margin: 30px 0 0; }
+.home .hero .stat { padding: 0 30px 0 0; margin-right: 30px; border-right: 1px solid var(--line); }
+.home .hero .stat:last-child { border-right: 0; margin-right: 0; }
+.home .hero .stat b { font-family: var(--label); font-weight: 500; font-size: 30px; margin: 0; color: var(--text); }
+.home .hero .stat:first-child b { color: var(--text); }
+.home .hero + .section-title { margin-top: 30px; }
+.archive-card .en { display: block; font-family: Georgia, serif; font-size: 12px; color: var(--text-2); margin: -2px 0 6px; }
+.archive-card:hover::before { background: var(--tc, var(--accent)); }
+
 @media (prefers-reduced-motion: reduce) {
   .enter, .archive-card, .tab-body { animation: fade 160ms ease-out both; }
   .enter .card-title, .enter .display, .glitch { animation: none; }
@@ -431,6 +554,8 @@ a.tag:hover { background: var(--text); color: var(--bg); text-decoration: none; 
   .side button { display: flex; gap: 8px; width: auto; white-space: nowrap; padding: 11px 16px; }
   .top.corner::before, .top.corner::after, .foot.corner::before, .foot.corner::after { display: none; }
   .detail { padding: 28px 32px 56px; }
+  .band, .hero { margin: -28px -32px 0; padding-left: 32px; padding-right: 32px; }
+  .band-code, .hero-code { left: 32px; }
 }
 /* 手机：列表和详情二选一 */
 @media (max-width: 680px) {
@@ -442,7 +567,16 @@ a.tag:hover { background: var(--text); color: var(--bg); text-decoration: none; 
   .detail { padding: 18px 18px 48px; }
   .back { display: inline-flex; align-items: center; margin-bottom: 16px; height: 30px; }
   .card-title { font-size: 26px; }
-  .home .display { font-size: 32px; }
+  .band .card-title { font-size: 34px; }
+  .home .hero .display { font-size: 42px; }
+  .band, .hero { margin: -18px -18px 0; padding: 56px 18px 22px; min-height: 200px; }
+  .hero { min-height: 380px; }
+  .band-code, .hero-code { left: 18px; top: 20px; }
+  .band .back { position: absolute; left: auto; right: 12px; top: 12px; }
+  .home .hero .stats { flex-wrap: wrap; gap: 12px 0; }
+  .home .hero .stat { padding-right: 18px; margin-right: 18px; }
+  .home .hero .stat b { font-size: 22px; }
+  .home .hero .stat { border-bottom: 0 !important; }
   .cards { grid-template-columns: 1fr; }
   .home .stats { grid-template-columns: repeat(2, 1fr); }
   .home .stat:nth-child(2) { border-right: none; }

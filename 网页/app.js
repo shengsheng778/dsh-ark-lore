@@ -114,6 +114,43 @@
   if (corpus.enemies && corpus.enemies.length) CATS.push({ key: 'enemy', label: '敌人', rows: corpus.enemies })
   const catByKey = Object.fromEntries(CATS.map((c) => [c.key, c]))
 
+
+  // ---------- 势力主题 ----------
+  // 只学活动封面的做法：一套骨架，按势力换主题色、纹理和外文名。纹理全是 CSS 画的，不用任何官方素材。
+  const T = (en, tex, color) => ({ en, tex, color })
+  const THEMES = {
+    乌萨斯: T('УРСУС', 'ribbon', '#C8102E'), 切尔诺伯格: T('ЧЕРНОБОГ', 'ribbon', '#C8102E'), 整合运动: T('REUNION', 'ribbon', '#D9381E'),
+    乌萨斯学生自治团: T('URSUS STUDENT SELF-GOVERNING GROUP', 'ribbon', '#C8102E'), 锈锤: T('RUSTHAMMER', 'ribbon', '#B5532A'),
+    炎: T('YAN', 'ink', '#2E9B7A'), 龙门: T('LUNGMEN', 'ink', '#1FA28A'), 龙门近卫局: T('LUNGMEN GUARD DEPARTMENT', 'ink', '#1FA28A'),
+    鲤氏侦探事务所: T('LEE\'S DETECTIVE AGENCY', 'ink', '#1FA28A'), 东: T('HIGASHI', 'ink', '#C0392B'), 东国: T('HIGASHI', 'ink', '#C0392B'),
+    维多利亚: T('VICTORIA', 'ornate', '#C9A227'), 伦蒂尼姆: T('LONDINIUM', 'ornate', '#C9A227'), 格拉斯哥帮: T('GLASGOW', 'noir', '#C9A227'),
+    深池: T('DUBLINN', 'ornate', '#3F8F5A'), 莱塔尼亚: T('LEITHANIEN', 'ornate', '#9A7BE0'), 拉特兰: T('LATERANO', 'ornate', '#F0B43C'),
+    赦罪师: T('CONFESSOR', 'ornate', '#F0B43C'), 卡西米尔: T('KAZIMIERZ', 'ornate', '#A9BDD1'), 米诺斯: T('MINOS', 'sun', '#D98C3A'),
+    叙拉古: T('SIRACUSA', 'noir', '#B3121C'), 贾维团伙: T('JAYE GANG', 'noir', '#B3121C'),
+    哥伦比亚: T('COLUMBIA', 'grid', '#3B7DD8'), 莱茵生命: T('RHINE LAB', 'grid', '#4FB3A9'), 雷姆必拓: T('RIM BILLITON', 'grid', '#E07B24'),
+    玻利瓦尔: T('BOLÍVAR', 'grid', '#D4A73A'), 黑钢国际: T('BLACKSTEEL', 'grid', '#8A9BA8'), 企鹅物流: T('PENGUIN LOGISTICS', 'grid', '#E8B53A'),
+    谢拉格: T('KJERAG', 'snow', '#8FD3F4'), 喀兰贸易: T('KARLAN TRADE', 'snow', '#8FD3F4'), 萨米: T('SAMI', 'snow', '#7FC8C0'),
+    萨尔贡: T('SARGON', 'sun', '#E0A040'), 汐斯塔: T('SIESTA', 'sun', '#F08A5D'),
+    伊比利亚: T('IBERIA', 'deep', '#3A86B5'), 阿戈尔: T('ÆGIR', 'deep', '#1E9BB0'), 深海猎人: T('ABYSSAL HUNTERS', 'deep', '#1E9BB0'),
+    卡兹戴尔: T('KAZDEL', 'noir', '#9B2335'), 萨卡兹: T('SARKAZ', 'noir', '#9B2335'), 高卢: T('GAUL', 'ribbon', '#8C8C8C'),
+    罗德岛: T('RHODES ISLAND', 'halftone', ''), 巴别塔: T('BABEL', 'halftone', ''),
+  }
+  const PLAIN = T('', 'halftone', '')
+  const pickTheme = (names) => {
+    for (const name of names) {
+      if (!name) continue
+      if (THEMES[name]) return THEMES[name]
+      for (const part of String(name).split(/[-·/]/).reverse()) if (THEMES[part]) return THEMES[part]
+    }
+    return PLAIN
+  }
+  const themeOf = (id, kind) => {
+    if (kind === 'entity') { const e = corpus.byId.get(id); return e ? pickTheme([e.name, e.faction]) : PLAIN }
+    if (kind === 'event') { const ev = corpus.eventById.get(id); return ev ? pickTheme(ev.factions || []) : PLAIN }
+    return PLAIN
+  }
+  let theme = PLAIN
+
   function renderSide() {
     const active = state.q ? '' : state.cat
     $('side').innerHTML = '<span class="label">Index</span>' + CATS.map((c, i) => (
@@ -246,7 +283,11 @@
   const chips = (items) => items.length ? `<div class="chips">${items.join('')}</div>` : ''
   const tag = (text) => `<span class="tag">${esc(text)}</span>`
   const evItem = (event, here) => `<li${here ? ' class="here"' : ''}><span class="date">${esc(dateOf(event.time))}</span><span class="t">${here ? esc(event.title) : link(event.id, event.title)}</span></li>`
-  const head = (label, title, meta) => `<div class="card-head"><span class="label">${label}</span><h1 class="card-title">${esc(title)}</h1>${meta ? `<div class="card-meta">${meta}</div>` : ''}</div>`
+  // 每条顶上一块「封面」：编号小标签 + 大标题 + 细线隔开的外文副标题，纹理和主题色按势力换
+  const head = (label, title, meta, en) => `<header class="band" data-tex="${theme.tex}"><div class="band-fx" aria-hidden="true">${theme.tex === 'ink' ? '<span class="seal">档<br>案</span>' : ''}</div>`
+    + `${back}<span class="label band-code">${label}</span><h1 class="card-title">${esc(title)}</h1>`
+    + (en ? `<div class="band-sub"><span class="rule"></span><em>${esc(en)}</em></div>` : '')
+    + (meta ? `<div class="card-meta">${meta}</div>` : '') + '</header>'
   const section = (n, title) => `<div class="section-title"><span class="label">${no(n)}</span><h3>${esc(title)}</h3></div>`
   const tabsHtml = (list) => `<div class="tabs" role="tablist">${list.map(([key, label]) => (
     `<button role="tab" data-tab="${key}" aria-selected="${tab === key}">${esc(label)}</button>`
@@ -257,13 +298,25 @@
     const s = corpus.stats()
     const text = TEXT ? `${s.stories - s.storiesPending} 段剧情原文、${s.records} 份干员档案（本机）` : '剧情只有目录，原文需本机下载'
     const tries = ['龙门', '整合运动', '黑角', '切城事件', '刀客塔', '1097']
-    const stat = (label, value) => `<div class="stat"><span class="label">${label}</span><b>${value}</b></div>`
+    const fmt = (n) => Number(n).toLocaleString('en-US')
+    const stat = (label, value) => `<div class="stat"><b>${fmt(value)}</b><span class="label">${label}</span></div>`
     const latest = corpus.events.slice(-3).reverse()
-    const card = (ev, i) => `<a class="archive-card" href="#cat=event&id=${encodeURIComponent(ev.id)}"><span class="label">File ${no(i + 1)} · ${esc(dateOf(ev.time))}</span><h3>${esc(ev.title)}</h3><p>${esc(ev.factions.join(' / '))}</p></a>`
-    return `<div class="home"><span class="label">Terra Archive · ${esc(s.dataVersion || 'Index')}</span><h1 class="display glitch">方舟记忆库</h1>`
-      + '<p>《明日方舟》世界观资料：势力、人物、泰拉历时间线、剧情目录和社区梗。搜索和 AI 插件里的 <code>ark_find</code> 是同一套逻辑。</p>'
+    const card = (ev, i) => {
+      const t = pickTheme(ev.factions || [])
+      return `<a class="archive-card"${t.color ? ` style="--tc:${t.color}"` : ''} href="#cat=event&id=${encodeURIComponent(ev.id)}"><span class="label num">EV-${no(ev.index + 1)} · ${esc(dateOf(ev.time))}</span><h3>${esc(ev.title)}</h3>`
+        + `${t.en ? `<em class="en">${esc(t.en)}</em>` : ''}<p>${esc(ev.factions.join(' / '))}</p></a>`
+    }
+    // 首页像一张活动封面：大字标题压一行外文、网点和圆环做底、引言框、一排数字
+    return '<div class="home">'
+      + '<section class="hero"><div class="hero-fx" aria-hidden="true"><i class="ring r1"></i><i class="ring r2"></i></div>'
+      + `<span class="label hero-code">Index / 001 — Terra Archive · ${esc(s.dataVersion || 'Unofficial')}</span>`
+      + '<div class="hero-no"><i></i><span class="label">Vol. __VERSION__ · Archive</span></div>'
+      + '<h1 class="display glitch">方舟记忆库</h1>'
+      + '<div class="band-sub"><span class="rule"></span><em>Terra Archive</em></div>'
+      + '<blockquote class="quote">《明日方舟》世界观资料：势力、人物、泰拉历时间线、剧情目录和社区梗。搜索和 AI 插件里的 <code>ark_find</code> 是同一套逻辑，本地运行，不上传。</blockquote>'
       + `<div class="stats">${stat('Entities', s.entities)}${stat('Events', s.events)}${stat('Stories', s.stories)}${stat('Memes', s.memes)}</div>`
-      + `<div class="section-title"><span class="label">Latest</span><h3>时间线最新</h3></div><div class="cards">${latest.map(card).join('')}</div>`
+      + '</section>'
+      + `<div class="section-title"><span class="label">Latest</span><h3>最近收录</h3></div><div class="cards">${latest.map(card).join('')}</div>`
       + `<div class="try"><span class="label">Try</span>${tries.map((t) => `<a class="tag" href="#q=${encodeURIComponent(t)}">${esc(t)}</a>`).join('')}</div>`
       + `<p class="card-meta">${esc(text)}</p>`
       + (TEXT ? '<div class="notice"><span class="label">Notice</span>这一份带着本机下载的游戏原文，只给自己看，别上传到网上。</div>' : '')
@@ -302,7 +355,7 @@
     } else {
       body = `<ul class="ev-list">${related.map((ev) => evItem(ev)).join('')}</ul>`
     }
-    return `${back}${head(`${esc(EN[e.type === 'person' ? 'person' : e.type])} · <span class="num">${esc(e.id)}</span>`, e.name, `${esc(TYPE[e.type])}${e.faction ? ` · ${esc(e.faction)}` : ''}`)}`
+    return `${head(`${esc(EN[e.type === 'person' ? 'person' : e.type])} · <span class="num">${esc(e.id)}</span>`, e.name, `${esc(TYPE[e.type])}${e.faction ? ` · ${esc(e.faction)}` : ''}`, e.type === 'person' ? `${theme.en ? `${theme.en} · ` : ''}Personnel File` : e.type === 'concept' ? 'Concept of Terra' : theme.en || `${EN[e.type]} File`)}`
       + chips(e.aliases.map(tag))
       + (e.summary ? `<div class="summary">${esc(e.summary)}</div>` : '')
       + tabsHtml(tabs) + `<div class="tab-body">${body}</div>`
@@ -311,7 +364,7 @@
   function eventHtml(ev) {
     const start = Math.max(0, ev.index - 3)
     const around = corpus.events.slice(start, Math.min(corpus.events.length, ev.index + 4))
-    return `${back}${head(`Event · <span class="num">${esc(dateOf(ev.time))}</span>`, ev.title, `${esc(dateOf(ev.time, true))} · 置信：${esc(CONF[ev.confidence])}${ev.chapter ? ` · 篇章：${esc(ev.chapter)}` : ''}`)}`
+    return `${head(`Event · <span class="num">${esc(dateOf(ev.time))}</span>`, ev.title, `${esc(dateOf(ev.time, true))} · 置信：${esc(CONF[ev.confidence])}${ev.chapter ? ` · 篇章：${esc(ev.chapter)}` : ''}`, `${theme.en ? `${theme.en} · ` : ''}Terra Chronicle`)}`
       + (ev.summary && ev.summary !== ev.title ? `<div class="summary">${esc(ev.summary)}</div>` : '')
       + (ev.body && ev.body !== ev.summary ? `<div class="body">${esc(ev.body)}</div>` : '')
       + (ev.factions.length ? `${section(1, '势力')}${chips(ev.factions.map(tag))}` : '')
@@ -321,7 +374,7 @@
   }
 
   function memeHtml(m) {
-    return `${back}${head(`Meme · ${esc(m.kind)}`, m.term, `梗 · ${esc(MEME_KIND[m.kind])}`)}`
+    return `${head(`Meme · ${esc(m.kind)}`, m.term, `梗 · ${esc(MEME_KIND[m.kind])}`, 'Community Lexicon')}`
       + chips(m.aliases.map(tag))
       + (m.meaning ? `<div class="summary">${esc(m.meaning)}</div>` : '')
       + '<dl class="kv">'
@@ -350,7 +403,7 @@
         + '</div>'
         + (s.lines.length > storyShown ? `<button class="btn btn-ghost more" id="story-more">显示全部 ${s.lines.length} 句 +</button>` : '')
     }
-    return `${back}${head(`Story · <span class="num">${esc(s.file || s.id)}</span>`, s.title, `${s.chapter ? `${esc(s.chapter)} · ` : ''}${s.pending ? '原文未下载' : `${s.lines.length} 句`}`)}`
+    return `${head(`Story · <span class="num">${esc(s.file || s.id)}</span>`, s.title, `${s.chapter ? `${esc(s.chapter)} · ` : ''}${s.pending ? '原文未下载' : `${s.lines.length} 句`}`, 'Story Record')}`
       + nav + body
   }
 
@@ -364,13 +417,13 @@
   }
 
   function enemyHtml(en) {
-    return `${back}${head(`Enemy · <span class="num">${esc(en.index || en.id)}</span>`, en.name, esc([en.level, en.index && `编号 ${en.index}`].filter(Boolean).join(' · ')))}`
+    return `${head(`Enemy · <span class="num">${esc(en.index || en.id)}</span>`, en.name, esc([en.level, en.index && `编号 ${en.index}`].filter(Boolean).join(' · ')), 'Hostile Entry')}`
       + `<div class="notice"><span class="label">Notice</span>敌人图鉴来自本机下载的游戏数据，仅供自己查阅。</div>`
       + gameText(corpus.read(en.id, 'full', 1e6))
   }
 
   function canonHtml() {
-    return `${back}${head('Canon · Card', '泰拉常识', '模型聊方舟前先看的一页纸')}<div class="body">${esc(corpus.canon)}</div>`
+    return `${head('Canon · Card', '泰拉常识', '模型聊方舟前先看的一页纸', 'Common Knowledge of Terra')}<div class="body">${esc(corpus.canon)}</div>`
   }
 
   function renderDetail() {
@@ -378,6 +431,9 @@
     const id = state.id
     const kind = id ? kindOf(id) : null
     document.body.classList.toggle('show-detail', Boolean(kind))
+    theme = themeOf(id, kind)
+    if (theme.color) box.style.setProperty('--tc', theme.color)
+    else box.style.removeProperty('--tc')
     if (!id) box.innerHTML = `<div>${homeHtml()}</div>`
     else if (kind === 'canon') box.innerHTML = `<div>${canonHtml()}</div>`
     else if (kind === 'entity') box.innerHTML = `<div>${entityHtml(corpus.byId.get(id))}</div>`
