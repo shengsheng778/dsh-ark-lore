@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="524" viewBox="0 0 880 524" role="img" aria-label="演示：问「整合运动跟龙门什么关系」，AI 依次调用 ark_find、ark_timeline、ark_read 后作答">
+<style>
+.t{font-family:'SFMono-Regular',Consolas,'Liberation Mono','Noto Sans Mono CJK SC','Microsoft YaHei','PingFang SC',monospace;font-size:15px;}
+.you{fill:#ffcf40;font-weight:700} .q{fill:#f2f2f2;font-weight:700}
+.dot{fill:#4fc3f7} .tool{fill:#4fc3f7;font-weight:700} .arg{fill:#9aa4ad}
+.out{fill:#c9d1d9} .hl{fill:#ffcf40;font-weight:700}
+.ai{fill:#7ee787;font-weight:700} .a{fill:#f2f2f2}
+.l{opacity:0}
+@media (prefers-reduced-motion: reduce){.l{animation:none!important;opacity:1}}
+@keyframes k0{0%,1.88%{opacity:0;transform:translateY(6px)}3.38%,94%{opacity:1;transform:none}98%,100%{opacity:0}}.l0{animation:k0 16.0s linear infinite}@keyframes k1{0%,10.00%{opacity:0;transform:translateY(6px)}11.50%,94%{opacity:1;transform:none}98%,100%{opacity:0}}.l1{animation:k1 16.0s linear infinite}@keyframes k2{0%,13.12%{opacity:0;transform:translateY(6px)}14.62%,94%{opacity:1;transform:none}98%,100%{opacity:0}}.l2{animation:k2 16.0s linear infinite}@keyframes k3{0%,14.37%{opacity:0;transform:translateY(6px)}15.87%,94%{opacity:1;transform:none}98%,100%{opacity:0}}.l3{animation:k3 16.0s linear infinite}@keyframes k4{0%,21.25%{opacity:0;transform:translateY(6px)}22.75%,94%{opacity:1;transform:none}98%,100%{opacity:0}}.l4{animation:k4 16.0s linear infinite}@keyframes k5{0%,24.38%{opacity:0;transform:translateY(6px)}25.88%,94%{opacity:1;transform:none}98%,100%{opacity:0}}.l5{animation:k5 16.0s linear infinite}@keyframes k6{0%,25.31%{opacity:0;transform:translateY(6px)}26.81%,94%{opacity:1;transform:none}98%,100%{opacity:0}}.l6{animation:k6 16.0s linear infinite}@keyframes k7{0%,26.25%{opacity:0;transform:translateY(6px)}27.75%,94%{opacity:1;transform:none}98%,100%{opacity:0}}.l7{animation:k7 16.0s linear infinite}@keyframes k8{0%,33.12%{opacity:0;transform:translateY(6px)}34.62%,94%{opacity:1;transform:none}98%,100%{opacity:0}}.l8{animation:k8 16.0s linear infinite}@keyframes k9{0%,36.25%{opacity:0;transform:translateY(6px)}37.75%,94%{opacity:1;transform:none}98%,100%{opacity:0}}.l9{animation:k9 16.0s linear infinite}@keyframes k10{0%,43.75%{opacity:0;transform:translateY(6px)}45.25%,94%{opacity:1;transform:none}98%,100%{opacity:0}}.l10{animation:k10 16.0s linear infinite}@keyframes k11{0%,46.25%{opacity:0;transform:translateY(6px)}47.75%,94%{opacity:1;transform:none}98%,100%{opacity:0}}.l11{animation:k11 16.0s linear infinite}@keyframes k12{0%,48.75%{opacity:0;transform:translateY(6px)}50.25%,94%{opacity:1;transform:none}98%,100%{opacity:0}}.l12{animation:k12 16.0s linear infinite}</style>
+<rect width="880" height="524" rx="12" fill="#14161a"/>
+<rect width="880" height="40" rx="12" fill="#1f2329"/><rect y="28" width="880" height="12" fill="#1f2329"/>
+<circle cx="24" cy="20" r="6" fill="#ff5f57"/><circle cx="44" cy="20" r="6" fill="#febc2e"/><circle cx="64" cy="20" r="6" fill="#28c840"/>
+<text class="t" x="440.0" y="25" text-anchor="middle" fill="#8b949e" font-size="13">方舟记忆库 · ark-lore (MCP)</text>
+<rect x="0" y="40" width="4" height="472" fill="#ffcf40" opacity=".85"/>
+<text class="t l l0" x="28" y="92" xml:space="preserve"><tspan class="you">你 ›  </tspan><tspan class="q">整合运动跟龙门什么关系？</tspan></text>
+<text class="t l l1" x="28" y="126" xml:space="preserve"><tspan class="dot">● </tspan><tspan class="tool">ark_find</tspan><tspan class="arg">(&quot;整合运动 龙门&quot;)</tspan></text>
+<text class="t l l2" x="28" y="152" xml:space="preserve"><tspan class="out">  1. [组织] 整合运动 (reunion) — 感染者武装，塔露拉领导</tspan></text>
+<text class="t l l3" x="28" y="178" xml:space="preserve"><tspan class="out">  2. [城] 龙门 (longmen) — 炎国边境的移动城市，紧挨乌萨斯</tspan></text>
+<text class="t l l4" x="28" y="216" xml:space="preserve"><tspan class="dot">● </tspan><tspan class="tool">ark_timeline</tspan><tspan class="arg">(around=&quot;ev.1097-01.longmen&quot;, 2)</tspan></text>
+<text class="t l l5" x="28" y="242" xml:space="preserve"><tspan class="out">  1097-01 · 陈跟随罗德岛一同离开龙门</tspan></text>
+<text class="t l l6" x="28" y="268" xml:space="preserve"><tspan class="out">  1097-01 · </tspan><tspan class="hl">龙门危机</tspan><tspan class="out"> · 炎/龙门/整合运动</tspan></text>
+<text class="t l l7" x="28" y="294" xml:space="preserve"><tspan class="out">  1097-01 · 贫民窟防线 · 龙门/整合运动</tspan></text>
+<text class="t l l8" x="28" y="332" xml:space="preserve"><tspan class="dot">● </tspan><tspan class="tool">ark_read</tspan><tspan class="arg">(&quot;ev.1097-01.longmen&quot;)</tspan></text>
+<text class="t l l9" x="28" y="358" xml:space="preserve"><tspan class="out">  【龙门危机】事件 · 1097年1月 · 置信：高 · 出处：主线5-6章</tspan></text>
+<text class="t l l10" x="28" y="400" xml:space="preserve"><tspan class="ai">AI ›  </tspan><tspan class="a">1097 年 1 月，整合运动在切城之后转攻龙门，</tspan></text>
+<text class="t l l11" x="28" y="426" xml:space="preserve"><tspan class="a">      近卫局死守，陈带队反击并与塔露拉正面交手。</tspan></text>
+<text class="t l l12" x="28" y="452" xml:space="preserve"><tspan class="a">      龙门没丢，但下城区损失惨重。（主线 5-6 章）</tspan></text>
+<text class="t" x="856" y="506" text-anchor="end" fill="#59636e" font-size="12">数据：dsh-ark-lore 自带设定卡与泰拉历时间线</text>
+</svg>

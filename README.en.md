@@ -1,22 +1,42 @@
 ﻿# dsh-ark-lore
 
-Arknights lore memory for AI agents: a DeepSeek Harness plugin that also runs as an MCP server for Claude, Cursor and other MCP clients. Faction files, alias routing, an in-world timeline, operator records, community memes, a full story archive, and on-demand PRTS lookup.
+<p align="center">
+  <a href="https://www.npmjs.com/package/dsh-ark-lore"><img alt="npm" src="https://img.shields.io/npm/v/dsh-ark-lore?logo=npm&color=cb3837"></a>
+  <a href="https://github.com/shengsheng778/dsh-ark-lore/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/shengsheng778/dsh-ark-lore/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
+  <img alt="Node 20+" src="https://img.shields.io/badge/node-%E2%89%A520-339933?logo=node.js&logoColor=white">
+  <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-6f42c1">
+</p>
 
-## What is inside
+**Give your AI real Arknights knowledge: operator records, story scripts and an in-world Terra-calendar timeline, looked up on demand instead of stuffed into the prompt.**
 
-- 503 entities, 607 events, 70 community memes
-- An index of 423 operator records and 2,326 story segments (main story, operator records, events, roguelike endings/IF lines)
+A DeepSeek Harness (DSH) plugin that also runs as an MCP server, so Claude, Cursor, Cherry Studio and other MCP clients can use it too.
 
-Story scripts and operator record text are not bundled. After installing, run `ark_web action=fetch_text` (or `node 脚本/fetch-text.mjs` in the plugin folder) once to download them from Kengxxiao/ArknightsGameData to your own machine.
-- Terra-calendar timeline from 1002 to 1099
+<p align="center"><img src="screenshots/demo.svg" alt="Demo: asked how Reunion relates to Lungmen, the AI calls ark_find, ark_timeline and ark_read before answering in Terra-calendar order (UI text in Chinese)" width="760"></p>
 
-## Install
+## Install in one line
 
-From GitHub:
+| Where | Command |
+| --- | --- |
+| DSH (web profile) | `dsh plugin --profile web add dsh-ark-lore` |
+| Claude Code | `claude mcp add ark-lore -- npx -y dsh-ark-lore` |
+| Claude Desktop / Cursor / Cherry Studio | add `"ark-lore": { "command": "npx", "args": ["-y", "dsh-ark-lore"] }` to your MCP config |
 
-```sh
-dsh plugin add github:shengsheng778/dsh-ark-lore
-```
+Then ask the AI to run `ark_web action=fetch_text` once to download story and record text to your own machine. The data is in Chinese.
+
+## At a glance
+
+- **On demand, not in context**: only four tool definitions stay loaded (about 300 tokens); each lookup returns a few hundred to about a thousand characters, with a hard cap.
+- **503 entities, 607 events**: nations, cities, organizations, people and concepts; events from 1002 to 1099, ordered by the Terra calendar.
+- **Stories and records**: an index of 2,326 story segments (main story, operator records, events, roguelike) and 3,658 record entries for 423 operators. Searchable by title, chapter or alias; the text itself is downloaded after install, not bundled.
+- **70 community memes**, kept apart from canon and out of the timeline.
+- **PRTS fallback**: `ark_web` searches and reads PRTS, saves verified corrections locally, and can sync new game stories.
+- **Data apart from code**: plain JSON/Markdown, with a data linter and tests.
+- **Timeline viewer**: one command builds a single-file HTML timeline you can filter by year and faction.
+
+![Timeline viewer](screenshots/timeline.png)
+
+## Other ways to install DSH
 
 From a local tarball (run `npm pack` in the plugin folder first):
 
