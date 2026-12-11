@@ -155,6 +155,14 @@ test('拿外文台词反查中文', async (t) => {
   assert.match(text, /\[简中\] 博士，现在起由我担任你的护卫/)
 })
 
+test('外文反查按词头匹配，不在单词中间命中', async (t) => {
+  const net = mockFetch(routes())
+  t.after(net.restore)
+  const compare = new LangCompare(corpus, tempDir(t))
+  assert.match(await compare.run({ query: 'body', langs: 'en' }), /bodyguard/)
+  assert.match(await compare.run({ query: 'guard', langs: 'en' }), /没搜到/)
+})
+
 test('下载过一次就走本地缓存', async (t) => {
   const stateDir = tempDir(t)
   const net = mockFetch(routes())

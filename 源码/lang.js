@@ -290,6 +290,13 @@ function voiceMap(list) {
   return new Map((list ?? []).map(([id, title, text]) => [id, { title, text }]))
 }
 
+// 拉丁字母的词按词头匹配，免得搜 Ch'en 命中 kitchen；中日韩照旧按子串
+const LATIN_TERM = /^[a-z0-9]+$/
+function termHit(text, term) {
+  if (!LATIN_TERM.test(term)) return norm(text).includes(term)
+  return String(text ?? '').normalize('NFKC').toLowerCase().split(/[^\p{L}\p{N}'’]+/u).some((word) => norm(word).startsWith(term))
+}
+
 export class LangCompare {
   constructor(corpus, stateDir, options = {}) {
     this.corpus = corpus
@@ -652,7 +659,7 @@ export class LangCompare {
       if (!data[lang]) continue
       for (const [wordKey, list] of Object.entries(data[lang].words)) {
         for (const [voiceId, title, text] of list) {
-          if (!terms.every((term) => norm(text).includes(term))) continue
+          if (!terms.every((term) => termHit(text, term))) continue
           hits.push({ lang, wordKey, voiceId, title, text })
           if (hits.length >= max) break
         }
