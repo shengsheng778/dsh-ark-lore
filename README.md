@@ -87,8 +87,8 @@ claude mcp add ark-lore -- npx -y dsh-ark-lore
 
 | 工具 | 干什么 | 一次大概多少字 |
 | --- | --- | --- |
-| `ark_find(query, kind?)` | 按名字、别名、关键词找实体、事件或梗，返回候选 id | 200-600 |
-| `ark_read(id, view?, maxChars?)` | 读设定卡、事件卡、梗卡、干员档案或剧情；`summary` 只给摘要/前几句，`full` 给正文/全台词，`context` 连带前后时间线，`records` 只读档案 | 300-6000 |
+| `ark_find(query, kind?, speaker?)` | 按名字、别名、关键词找实体、事件、梗、剧情或敌人，返回候选 id；`kind=line` 在剧情台词和干员语音里搜原句 | 200-1200 |
+| `ark_read(id, view?, maxChars?)` | 读设定卡、事件卡、梗卡、干员档案或剧情；`summary` 只给摘要/前几句，`full` 给正文/全台词，`context` 连带前后时间线，`records` 只读档案，`skills` 读干员特性/天赋/潜能/技能/模组，`voice` 读干员语音 | 300-6000 |
 | `ark_timeline(from?, to?, around?, faction?, limit?)` | 按泰拉历列事件；`around` 看某个事件前后 | 300-1000 |
 | `ark_web(action, query?, title?, url?, id?, fields?, source?)` | 连 PRTS 搜索/读页面；核实后把修正写进 `corrections.json`；下载剧情和档案原文 | 400-6000 |
 
@@ -107,6 +107,18 @@ node 脚本/query.mjs read op.char_500_noirc records
 ```bash
 node 脚本/query.mjs read story.obt.main.level_main_01-01_beg summary
 ```
+
+### 技能、语音、台词搜索、敌人图鉴
+
+这几样也是装好后从游戏数据下载（`fetch_text` 第一次跑会顺带拉，存在 `text/operators.json`、`voices.json`、`enemies.json`），不随插件分发。
+
+- 干员技能：`ark_read <干员> view=skills` 给特性、天赋（最高精英化满潜能的数值）、潜能、每个技能的 7 级和专精 3（技力消耗、初始技力、持续时间）、模组各级效果。441 名干员；库里还没有设定卡的新干员会自动补一张最简卡，`ark_find` 能找到。
+- 干员语音：`ark_read <干员> view=voice` 列默认语音，皮肤/异格语音只报有几组。
+- 台词全文搜索：`ark_find query=<原句里的词> kind=line`，多个词用空格隔开要全部出现，`speaker=` 只看某人说的。在全部已下载的剧情台词和干员语音里找，结果带 `<剧情id>#<句号>`，传给 `ark_read` 读那句前后文。
+- 敌人图鉴：`ark_find query=<名字> kind=enemy`，`ark_read enemy.<id>` 给编号、级别、攻击方式、能力和图鉴描述。图鉴隐藏的条目不收。
+- 游戏更新后想刷新技能/语音/敌人：`ark_web action=fetch_text refresh=true`，或 `node 脚本/fetch-text.mjs --refresh`。
+
+阿米娅这种有异格形态的，`view=skills` 和 `view=voice` 会把术师、近卫、医疗三个形态分开列。
 
 ## 配置
 
@@ -205,7 +217,7 @@ ARK_LORE_STATE=/tmp/ark-lore node --test 测试/*.mjs
 
 ## 边界
 
-- 剧情和档案原文要下载一次（`fetch_text`）；游戏后来出的新活动用 `ark_web action=sync_stories` 拉。
+- 剧情、档案、技能、语音和敌人图鉴要下载一次（`fetch_text`）；游戏后来出的新活动用 `ark_web action=sync_stories` 拉。
 - 时间线停在 1099 年末；再往后没写。
 - 梗库是社区口传整理，不是官方设定；有争议的条目带 medium 置信。
 - 数据里的年份有推定成分，标注在 `confidence` 和 `precision` 里；别把「约」当「准」。

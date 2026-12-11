@@ -12,9 +12,9 @@ export const stateDir = process.env.ARK_LORE_STATE || join(homedir(), '.dsh', 'a
 export const corpus = loadCorpus(dataDir, { stateDir })
 
 const stats = corpus.stats()
-export const hasText = stats.storiesPending === 0 && stats.recordsPending === 0
+export const hasText = stats.storiesPending === 0 && stats.recordsPending === 0 && stats.gamedataPending === 0
 if (process.env.ARK_LORE_REQUIRE_TEXT && !hasText) {
-  throw new Error(`原文没下载全：还差剧情 ${stats.storiesPending} 段、档案 ${stats.recordsPending} 份（${stateDir}）`)
+  throw new Error(`原文没下载全：还差剧情 ${stats.storiesPending} 段、档案 ${stats.recordsPending} 份、技能/语音/敌人数据 ${stats.gamedataPending} 份（${stateDir}）`)
 }
 
 /** 依赖原文的测试用这个选项：原文没下载就跳过并说明原因。 */
