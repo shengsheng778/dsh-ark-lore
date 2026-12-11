@@ -20,8 +20,8 @@ export function createTools(corpus, config = {}) {
     {
       name: 'ark_find',
       description:
-        '查明日方舟设定库：按名字、别名或关键词找国家、城市、组织、人物、事件、社区梗和剧情段落。聊到泰拉设定、剧情、人物关系或黑话前先用它，返回候选 id。'
-        + ' (Arknights lore lookup: find nations, cities, factions, people, events, memes and story passages by name, alias or keyword. Call it before discussing Terra lore, plot, relationships or community slang; returns candidate ids.)',
+        '查明日方舟设定库：按名字、别名或关键词找国家、城市、组织、人物/干员、事件、社区梗、剧情段落和敌人。聊到泰拉设定、剧情、人物关系或黑话前先用它，返回候选 id。kind=line 在剧情台词和干员语音里搜原句（可加 speaker 限定说话人），用来查「这句话谁说的、在哪一章」。'
+        + ' (Arknights lore lookup: find nations, cities, factions, people/operators, events, memes, story passages and enemies by name, alias or keyword. Call it before discussing Terra lore, plot, relationships or community slang; returns candidate ids. kind=line searches the exact wording of story lines and operator voice lines, optionally filtered by speaker: use it for "who said this, and where".)',
       parameters: {
         type: 'object',
         properties: {
@@ -31,8 +31,16 @@ export function createTools(corpus, config = {}) {
           },
           kind: {
             type: 'string',
-            enum: ['any', 'entity', 'event', 'meme', 'story'],
-            description: '限定类型，默认 any。 (Restrict result type, default any.)',
+            enum: ['any', 'entity', 'event', 'meme', 'story', 'enemy', 'line'],
+            description: '限定类型，默认 any；enemy 只找敌人图鉴，line 搜台词原句（多个词用空格隔开）。 (Restrict result type, default any; enemy searches the enemy handbook, line searches story and voice lines, space-separated words must all appear.)',
+          },
+          speaker: {
+            type: 'string',
+            description: 'kind=line 时可选：只看这个说话人的台词。 (Optional with kind=line: only lines spoken by this speaker.)',
+          },
+          limit: {
+            type: 'number',
+            description: 'kind=line 时最多列几句，默认 8，最大 30。 (With kind=line: max lines to list, default 8, max 30.)',
           },
         },
         required: ['query'],
@@ -41,13 +49,15 @@ export function createTools(corpus, config = {}) {
       output: { schema: OUTPUT_SCHEMA, render },
       timeoutMs: 5000,
       isConcurrencySafe: () => true,
-      execute: async (args) => ({ text: corpus.find(args?.query, args?.kind ?? 'any').text }),
+      execute: async (args) => ({
+        text: corpus.find(args?.query, args?.kind ?? 'any', 6, { speaker: args?.speaker, limit: args?.limit }).text,
+      }),
     },
     {
       name: 'ark_read',
       description:
-        '按 id 读设定卡、事件卡、梗卡、干员档案或剧情段落。view=summary 只看摘要/前几句，full 看全文，context 连带前后时间线，records 看干员档案；默认 summary，别一次读太多。'
-        + ' (Read a card by id: entity, event, meme, operator records or story passage. view=summary for the abstract or first lines, full for the whole text, context to include the surrounding timeline, records for operator files. Default summary; do not read too much at once.)',
+        '按 id 读设定卡、事件卡、梗卡、干员档案、剧情段落或敌人卡。view=summary 只看摘要/前几句，full 看全文，context 连带前后时间线，records 看干员档案，skills 看干员特性/天赋/潜能/技能/模组，voice 看干员语音；默认 summary，别一次读太多。台词搜索给的 <剧情id>#<句号> 直接传，读那句前后文。'
+        + ' (Read a card by id: entity, event, meme, operator records, story passage or enemy. view=summary for the abstract or first lines, full for the whole text, context to include the surrounding timeline, records for operator files, skills for operator trait/talents/potentials/skills/modules, voice for operator voice lines. Default summary; do not read too much at once. Pass a <story id>#<line> from a line search to read around that line.)',
       parameters: {
         type: 'object',
         properties: {
@@ -57,8 +67,8 @@ export function createTools(corpus, config = {}) {
           },
           view: {
             type: 'string',
-            enum: ['summary', 'full', 'context', 'records'],
-            description: '读多少，默认 summary；records 只读干员档案。 (How much to read, default summary; records reads operator files only.)',
+            enum: ['summary', 'full', 'context', 'records', 'skills', 'voice'],
+            description: '读多少，默认 summary；records 只读干员档案，skills 读技能天赋模组，voice 读语音。 (How much to read, default summary; records reads operator files, skills reads skills/talents/modules, voice reads voice lines.)',
           },
           maxChars: {
             type: 'number',

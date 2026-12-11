@@ -2,8 +2,12 @@
 
 ## 未发布
 
-不开 AI 也能用了。
-
+- 干员技能：`ark_read <干员> view=skills` 查特性、天赋、潜能、技能（7 级和专精 3）、模组；阿米娅的近卫、医疗形态分开列。
+- 干员语音：`ark_read <干员> view=voice`。
+- 台词全文搜索：`ark_find kind=line`，在剧情台词和干员语音里搜原句，可按说话人过滤；`ark_read <剧情id>#<句号>` 读那句前后文。
+- 敌人图鉴：`ark_find kind=enemy`、`ark_read enemy.<id>`。
+- 这些数据和剧情原文一样装好后下载（`fetch_text` 顺带拉），不随包分发；`refresh=true` 或 `fetch-text.mjs --refresh` 在游戏更新后重拉。
+- 库里还没有设定卡的新干员会按游戏数据自动补一张最简卡。
 - 新增命令行 `ark-lore`：`find`、`read`、`timeline`、`around`、`canon`、`stats` 查设定，`fetch` 下载原文；`--json` 输出结构化结果。
 - 新增网页版：`ark-lore web` 生成一个自带数据的 `index.html`，双击就能开；搜索和 `ark_find` 是同一套逻辑；深浅两档，手机能看。默认不含游戏原文，可以挂 GitHub Pages（附 `.github/workflows/pages.yml`，手动触发）；`--with-text` 生成带本机原文的自用版。
 - 新增数据导出：`ark-lore export` 导出实体、事件、梗、剧情目录（JSON / CSV / JSONL），默认不含原文；`--with-text` 连本机原文一起导出自用。

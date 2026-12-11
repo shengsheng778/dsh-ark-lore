@@ -11,7 +11,9 @@ description: 明日方舟世界观、剧情时间线与社区梗。聊到泰拉�
 - `summary` 够用就别要 `full`；问“之前 / 之后 / 同期”用 `ark_timeline around=<事件id>`。
 - 梗卡也走 `ark_find` / `ark_read`；梗是玩家间的说法，不是泰拉世界里的官方设定，别让角色自己说破。
 - 库里没有、对不上或明显过时，先用 `ark_web action=search` 搜 PRTS，再 `action=read` 读页面；核实后 `action=fix` 写修正，必须带 `source` 或 `url`。不要凭印象改数据。
-- `ark_read` 提示剧情或档案「原文还没下载」时，跑一次 `ark_web action=fetch_text`，提示还剩多少就再跑，下完再读。
+- 问干员技能、天赋、模组用 `ark_read <干员> view=skills`；问语音用 `view=voice`；问敌人先 `ark_find kind=enemy`。
+- 问「某句话谁说的、在哪」用 `ark_find kind=line`，结果里的 `<剧情id>#<句号>` 再传给 `ark_read` 看前后文。
+- `ark_read` 提示剧情、档案、技能或语音「还没下载」时，跑一次 `ark_web action=fetch_text`，提示还剩多少就再跑，下完再读。
 - 日期按泰拉历说。只有年份的条目说“约”，别硬编月份。
 - `knowledge` 字段决定当前角色知不知道：公开 / 传闻 / 罗德岛档案 / 亲眼见过。不是亲眼见过的，用“听说”“不清楚”兜，不许全知。
 - 不背年表，不播报百科。把设定揉进话里，用当前角色自己的口吻。

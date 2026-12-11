@@ -73,10 +73,10 @@ Both optional:
 
 ## Tools
 
-- `ark_find` — find an entity, event, meme, or story by name or fuzzy phrase
-- `ark_read` — read a card, operator record, or story; `summary`, `full`, `context`, `records`
+- `ark_find` — find an entity, event, meme, story, or enemy by name or fuzzy phrase; `kind=line` searches the exact wording of story lines and operator voice lines (optional `speaker`)
+- `ark_read` — read a card, operator record, story, or enemy; `summary`, `full`, `context`, `records`, `skills` (trait, talents, potentials, skills at level 7 and mastery 3, modules), `voice`; pass `<story id>#<line>` to read around a line
 - `ark_timeline` — browse events by Terra year, around an event, or by faction
-- `ark_web` — search/read PRTS, apply corrections, learn a new meme, download story/record text (`fetch_text`), or sync new game stories
+- `ark_web` — search/read PRTS, apply corrections, learn a new meme, download story, record, skill, voice and enemy data (`fetch_text`, `refresh=true` to re-download skills/voice/enemies), or sync new game stories
 
 ## Feedback
 
