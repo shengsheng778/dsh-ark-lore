@@ -109,5 +109,5 @@ export function loadCorpus(dir, options = {}) {
     }
   }
 
-  return new Corpus({ canon, entities, events, memes, records, stories, chapters, manifest, pendingRecords })
+  return new Corpus({ canon, entities, events, memes, records, stories, chapters, manifest, pendingRecords, gamedata: cache.gamedata })
 }

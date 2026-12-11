@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { GAMEDATA_TABLES, extractEnemies, extractOperators, extractVoices } from './gamedata.js'
+
 // 剧情和干员档案原文不随插件分发：插件只带 数据/text-index.json（标题、章节、路径），
 // 原文装好后从 Kengxxiao/ArknightsGameData 拉到 stateDir/text/ 里。
 export const GAMEDATA_BASES = [
@@ -107,10 +109,60 @@ export function readTextCache(stateDir) {
   const dir = textDir(stateDir)
   const stories = readJson(join(dir, 'stories.json'), [])
   const records = readJson(join(dir, 'records.json'), {})
+  const object = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {})
+  const enemies = readJson(join(dir, 'enemies.json'), [])
   return {
     stories: Array.isArray(stories) ? stories : [],
-    records: records && typeof records === 'object' && !Array.isArray(records) ? records : {},
+    records: object(records),
+    gamedata: {
+      operators: object(readJson(join(dir, 'operators.json'), {})),
+      voices: object(readJson(join(dir, 'voices.json'), {})),
+      enemies: Array.isArray(enemies) ? enemies : [],
+    },
   }
+}
+
+// 每份数据要哪几张表、怎么抽
+const GAMEDATA_PARTS = {
+  operators: { label: '干员技能', tables: ['character', 'skill', 'uniequip', 'battleEquip'], extract: extractOperators },
+  voices: { label: '干员语音', tables: ['charword'], extract: (tables) => extractVoices(tables.charword) },
+  enemies: { label: '敌人图鉴', tables: ['enemy'], extract: (tables) => extractEnemies(tables.enemy) },
+}
+
+/**
+ * 下载技能/语音/敌人三份数据（parts 默认是 corpus 里缺的那几份），抽成精简 JSON 存进 stateDir/text/。
+ * 返回 { done: [...], failed: [...] }。
+ */
+export async function downloadGameData({ corpus, stateDir, parts = corpus.gamedataMissing, bases, deadline = Infinity }) {
+  const dir = textDir(stateDir)
+  mkdirSync(dir, { recursive: true })
+  const done = []
+  const failed = []
+  const tables = {}
+  const fresh = {}
+  for (const part of parts) {
+    const spec = GAMEDATA_PARTS[part]
+    if (!spec) continue
+    if (Date.now() >= deadline) {
+      failed.push(`${spec.label}：超时，下次接着拉`)
+      continue
+    }
+    try {
+      for (const name of spec.tables) {
+        tables[name] ??= await fetchGameFile(GAMEDATA_TABLES[name], { bases, as: 'json', timeoutMs: 180000 })
+      }
+      const value = spec.extract(tables)
+      const size = Array.isArray(value) ? value.length : Object.keys(value).length
+      if (!size) throw new Error('表里没抽出东西，可能是游戏数据格式变了')
+      writeJson(join(dir, `${part}.json`), value)
+      fresh[part] = value
+      done.push(`${spec.label} ${size} 条`)
+    } catch (error) {
+      failed.push(`${spec.label}：${error.message}`)
+    }
+  }
+  if (Object.keys(fresh).length) corpus.addGameData(fresh)
+  return { done, failed }
 }
 
 async function pool(items, size, worker) {
@@ -132,7 +184,13 @@ export async function downloadText({ corpus, stateDir, limit = Infinity, deadlin
   const dir = textDir(stateDir)
   mkdirSync(dir, { recursive: true })
   const cache = readTextCache(stateDir)
-  const result = { stories: 0, records: 0, failed: [], remainingStories: 0, remainingRecords: 0 }
+  const result = { stories: 0, records: 0, gamedata: [], failed: [], remainingStories: 0, remainingRecords: 0, remainingGamedata: 0 }
+
+  if (corpus.gamedataMissing.length && Date.now() < deadline) {
+    const extra = await downloadGameData({ corpus, stateDir, bases, deadline })
+    result.gamedata = extra.done
+    result.failed.push(...extra.failed)
+  }
 
   const pendingRecords = [...corpus.pendingRecords]
   if (pendingRecords.length && Date.now() < deadline) {
@@ -176,5 +234,6 @@ export async function downloadText({ corpus, stateDir, limit = Infinity, deadlin
 
   result.remainingStories = corpus.stories.filter((story) => story.pending).length
   result.remainingRecords = corpus.pendingRecords.size
+  result.remainingGamedata = corpus.gamedataMissing.length
   return result
 }

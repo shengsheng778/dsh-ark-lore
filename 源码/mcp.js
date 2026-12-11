@@ -6,8 +6,8 @@ import { loadSkill } from './skill.js'
 
 // 只读工具标 readOnlyHint；ark_web 会联网、会写本地文件
 const ANNOTATIONS = {
-  ark_find: { title: '找设定', readOnlyHint: true, openWorldHint: false },
-  ark_read: { title: '读设定 / 剧情 / 档案', readOnlyHint: true, openWorldHint: false },
+  ark_find: { title: '找设定 / 台词 / 敌人', readOnlyHint: true, openWorldHint: false },
+  ark_read: { title: '读设定 / 剧情 / 档案 / 技能语音', readOnlyHint: true, openWorldHint: false },
   ark_timeline: { title: '泰拉时间线', readOnlyHint: true, openWorldHint: false },
   ark_web: { title: '联网查 PRTS / 下载原文 / 写修正', readOnlyHint: false, destructiveHint: false, openWorldHint: true },
 }
