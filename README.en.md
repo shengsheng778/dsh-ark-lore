@@ -23,6 +23,15 @@ From a release tarball:
 dsh plugin add https://github.com/shengsheng778/dsh-ark-lore/releases/download/v0.11.2/dsh-ark-lore.tgz
 ```
 
+## Config
+
+Both optional:
+
+- `dataDir`: use another data directory instead of the bundled `数据/`.
+- `stateDir`: where `ark_web` saves corrections, learned memes and synced stories. Defaults to the bundled `数据/`, which a plugin update overwrites; point it outside the plugin (e.g. `~/.dsh/ark-lore`) to keep them.
+
+`ark_web` needs network access to prts.wiki and fastly.jsdelivr.net; everything else works offline.
+
 ## Tools
 
 - `ark_find` — find an entity, event, meme, or story by name or fuzzy phrase

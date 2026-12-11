@@ -1,3 +1,4 @@
+import { homedir } from 'node:os'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -9,15 +10,20 @@ import { createTools } from './源码/tools.js'
 export const name = 'ark-lore'
 export const inject = ['tools', 'skills']
 
+const expandHome = (value) => resolve(String(value).replace(/^~(?=$|[\\/])/, homedir()))
+
 export function apply(ctx, config = {}) {
   const dataDir = config.dataDir
-    ? resolve(String(config.dataDir))
+    ? expandHome(config.dataDir)
     : fileURLToPath(new URL('./数据/', import.meta.url))
 
-  const corpus = loadCorpus(dataDir)
+  // 修正和新梗、新剧情写到 stateDir；不配就写回数据目录（插件更新时会被覆盖）
+  const stateDir = config.stateDir ? expandHome(config.stateDir) : dataDir
+
+  const corpus = loadCorpus(dataDir, { stateDir })
   const disposers = []
 
-  for (const definition of [...createTools(corpus, config), ...createLiveTools(corpus, dataDir, config)]) {
+  for (const definition of [...createTools(corpus, config), ...createLiveTools(corpus, stateDir, config)]) {
     disposers.push(ctx.tools.register(definition))
   }
 
