@@ -20,7 +20,7 @@ dsh plugin add github:shengsheng778/dsh-ark-lore
 From a local tarball (run `npm pack` in the plugin folder first):
 
 ```sh
-dsh plugin add /absolute/path/dsh-ark-lore-0.11.3.tgz
+dsh plugin add /absolute/path/dsh-ark-lore-0.11.4.tgz
 ```
 
 On the desktop app, use Plugins → Add plugin → Local folder / Local .tgz instead; the `desktop` profile is managed by the app.

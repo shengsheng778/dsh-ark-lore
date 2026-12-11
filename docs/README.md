@@ -34,19 +34,19 @@ dsh-ark-lore/
 
 要求：DSH 0.2.x，Node 20 以上。插件没有 npm 依赖。本地查询不用联网；`ark_web` 要连 prts.wiki 和 fastly.jsdelivr.net。
 
-`dsh-ark-lore-0.11.3.tgz` 用 `npm pack` 在插件目录里打出来；别人拿 zip 的话，解压后按「本地目录」装。
+`dsh-ark-lore-0.11.4.tgz` 用 `npm pack` 在插件目录里打出来；别人拿 zip 的话，解压后按「本地目录」装。
 
 **桌面端（推荐）**
 
 1. 打开「插件」，右上角「＋ 添加插件」。
-2. 来源选「本地目录」，指向解压后的 `dsh-ark-lore` 文件夹；或者来源选「本地 .tgz」，指向 `dsh-ark-lore-0.11.3.tgz`。
+2. 来源选「本地目录」，指向解压后的 `dsh-ark-lore` 文件夹；或者来源选「本地 .tgz」，指向 `dsh-ark-lore-0.11.4.tgz`。
 3. 装完启用，重启一次 DSH（换新模块要重启）。
 4. 新建会话，问一句「龙门后来怎么样了」，模型应该会先调 `ark_find`。
 
 **命令行**
 
 ```bash
-dsh plugin --profile <你的 profile> add /绝对路径/dsh-ark-lore-0.11.3.tgz
+dsh plugin --profile <你的 profile> add /绝对路径/dsh-ark-lore-0.11.4.tgz
 ```
 
 Web profile 可以直接加；Electron 桌面的 `desktop` profile 由应用管理，用界面装，别用命令行。
