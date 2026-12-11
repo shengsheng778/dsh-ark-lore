@@ -17,11 +17,22 @@ From GitHub:
 dsh plugin add github:shengsheng778/dsh-ark-lore
 ```
 
-From a release tarball:
+From a local tarball (run `npm pack` in the plugin folder first):
 
 ```sh
-dsh plugin add https://github.com/shengsheng778/dsh-ark-lore/releases/download/v0.11.2/dsh-ark-lore.tgz
+dsh plugin add /absolute/path/dsh-ark-lore-0.11.4.tgz
 ```
+
+On the desktop app, use Plugins → Add plugin → Local folder / Local .tgz instead; the `desktop` profile is managed by the app.
+
+## Config
+
+Both optional:
+
+- `dataDir`: use another data directory instead of the bundled `数据/`.
+- `stateDir`: where `ark_web` saves corrections, learned memes and synced stories. Defaults to the bundled `数据/`, which a plugin update overwrites; point it outside the plugin (e.g. `~/.dsh/ark-lore`) to keep them.
+
+`ark_web` needs network access to prts.wiki and fastly.jsdelivr.net; everything else works offline.
 
 ## Tools
 
@@ -33,5 +44,3 @@ dsh plugin add https://github.com/shengsheng778/dsh-ark-lore/releases/download/v
 ## Feedback
 
 Open an issue on GitHub: [shengsheng778/dsh-ark-lore/issues](https://github.com/shengsheng778/dsh-ark-lore/issues). Test builds, bug reports, and data corrections go there.
-
-

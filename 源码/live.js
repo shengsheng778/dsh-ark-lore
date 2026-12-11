@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const ALLOWED = {
@@ -6,8 +6,8 @@ const ALLOWED = {
   event: new Set(['title', 'summary', 'body', 'chapter', 'source']),
   meme: new Set(['term', 'meaning', 'origin', 'usage', 'avoid']),
 }
-const STORY_CDN = 'https://fastly.jsdelivr.net/gh/Kengxxiao/ArknightsGameData@master/zh_CN/game数据/story/'
-const STORY_TABLE = 'https://fastly.jsdelivr.net/gh/Kengxxiao/ArknightsGameData@master/zh_CN/game数据/excel/story_review_table.json'
+const STORY_CDN = 'https://fastly.jsdelivr.net/gh/Kengxxiao/ArknightsGameData@master/zh_CN/gamedata/story/'
+const STORY_TABLE = 'https://fastly.jsdelivr.net/gh/Kengxxiao/ArknightsGameData@master/zh_CN/gamedata/excel/story_review_table.json'
 const LINE_RE = /^\[name="([^"]*)"\]\s*(.*)$/
 const TAG_RE = /\[[^\]]*\]/
 
@@ -65,6 +65,7 @@ function loadCorrections(dataDir) {
 }
 
 function saveCorrections(dataDir, corrections) {
+  mkdirSync(dataDir, { recursive: true })
   writeFileSync(join(dataDir, 'corrections.json'), `${JSON.stringify(corrections, null, 2)}\n`, 'utf8')
 }
 
@@ -80,6 +81,7 @@ function loadDynamic(dataDir) {
 }
 
 function saveDynamic(dataDir, dynamic) {
+  mkdirSync(dataDir, { recursive: true })
   writeFileSync(join(dataDir, 'dynamic.json'), `${JSON.stringify(dynamic, null, 2)}\n`, 'utf8')
 }
 
