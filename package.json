@@ -13,7 +13,8 @@
   "bin": {
     "dsh-ark-lore": "./mcp.js",
     "ark-lore-mcp": "./mcp.js",
-    "ark-lore-fetch-text": "./脚本/fetch-text.mjs"
+    "ark-lore-fetch-text": "./脚本/fetch-text.mjs",
+    "ark-lore-update": "./脚本/check-update.mjs"
   },
   "files": [
     "index.js",

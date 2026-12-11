@@ -19,10 +19,10 @@ test('插件自报家门正确', () => {
   assert.deepEqual(inject, ['tools', 'skills'])
 })
 
-test('装载后注册四个工具和一个技能', () => {
+test('装载后注册五个工具和一个技能', () => {
   const { ctx, tools, skills } = fakeContext()
   const dispose = apply(ctx, {})
-  assert.deepEqual(tools.map((tool) => tool.name).sort(), ['ark_find', 'ark_read', 'ark_timeline', 'ark_web'])
+  assert.deepEqual(tools.map((tool) => tool.name).sort(), ['ark_find', 'ark_lang', 'ark_read', 'ark_timeline', 'ark_web'])
   assert.equal(skills.length, 1)
   assert.equal(skills[0].name, 'ark-lore')
   assert.match(skills[0].description, /明日方舟/)

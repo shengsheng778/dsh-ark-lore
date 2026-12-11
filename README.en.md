@@ -26,11 +26,13 @@ Then ask the AI to run `ark_web action=fetch_text` once to download story and re
 
 ## At a glance
 
-- **On demand, not in context**: only four tool definitions stay loaded (about 300 tokens); each lookup returns a few hundred to about a thousand characters, with a hard cap.
+- **On demand, not in context**: only five tool definitions stay loaded (a few hundred tokens); each lookup returns a few hundred to about a thousand characters, with a hard cap.
 - **503 entities, 607 events**: nations, cities, organizations, people and concepts; events from 1002 to 1099, ordered by the Terra calendar.
 - **Stories and records**: an index of 2,326 story segments (main story, operator records, events, roguelike) and 3,658 record entries for 423 operators. Searchable by title, chapter or alias; the text itself is downloaded after install, not bundled.
 - **70 community memes**, kept apart from canon and out of the timeline.
 - **PRTS fallback**: `ark_web` searches and reads PRTS, saves verified corrections locally, and can sync new game stories.
+- **Multilingual side-by-side**: `ark_lang` lines up voice lines, operator records, skills and story passages across CN Simplified Chinese, Global English, Japanese and Korean, and lists each operator's voice languages and voice actors, including the 24 Chinese regional-dialect dubs.
+- **New-event tracking**: `ark_web action=updates` checks the game data version, pulls new stories in, and writes a digest of new events, operators and enemies. Turn on `autoUpdate`, or schedule `ark-lore-update` daily.
 - **Data apart from code**: plain JSON/Markdown, with a data linter and tests.
 - **Timeline viewer**: one command builds a single-file HTML timeline you can filter by year and faction.
 
@@ -48,7 +50,7 @@ On the desktop app, use Plugins → Add plugin → Local folder / Local .tgz ins
 
 ## Use it outside DSH (MCP)
 
-Any MCP client works: Claude Desktop, Claude Code, Cursor, Cherry Studio and others. Same four tools; usage rules are sent as server instructions. Needs Node 20+.
+Any MCP client works: Claude Desktop, Claude Code, Cursor, Cherry Studio and others. Same five tools; usage rules are sent as server instructions. Needs Node 20+.
 
 Claude Desktop / Cursor (`claude_desktop_config.json` or `~/.cursor/mcp.json`):
 
@@ -70,19 +72,21 @@ Add `"--state", "/some/dir"` to `args` (or set `ARK_LORE_STATE`) to change where
 
 ## Config
 
-Both optional:
+All optional:
 
 - `dataDir`: use another data directory instead of the bundled `数据/`.
 - `stateDir`: where corrections, learned memes, synced stories and downloaded text are saved. Defaults to `~/.dsh/ark-lore`, outside the plugin, so updates don't wipe it. Files left in `数据/` by older versions are copied there on first start.
+- `autoUpdate`: `true` checks for game updates in the background at startup, at most once every `autoUpdateHours` (default 20). Off by default. For MCP use `--auto-update` or `ARK_LORE_AUTO_UPDATE=1`.
 
-`ark_web` and the text download need network access to prts.wiki and fastly.jsdelivr.net (falls back to raw.githubusercontent.com); everything else works offline.
+`ark_web`, `ark_lang` (first use per server) and the text download need network access to prts.wiki and fastly.jsdelivr.net (falls back to raw.githubusercontent.com); everything else works offline.
 
 ## Tools
 
 - `ark_find` — find an entity, event, meme, story, or enemy by name or fuzzy phrase; `kind=line` searches the exact wording of story lines and operator voice lines (optional `speaker`)
 - `ark_read` — read a card, operator record, story, or enemy; `summary`, `full`, `context`, `records`, `skills` (trait, talents, potentials, skills at level 7 and mastery 3, modules), `voice`; pass `<story id>#<line>` to read around a line
 - `ark_timeline` — browse events by Terra year, around an event, or by faction
-- `ark_web` — search/read PRTS, apply corrections, learn a new meme, download story, record, skill, voice and enemy data (`fetch_text`, `refresh=true` to re-download skills/voice/enemies), or sync new game stories
+- `ark_lang` — multilingual side-by-side (zh/en/ja/ko, plus Chinese dialect voice lines); `view=cv` for voice languages and actors. Other servers' text is downloaded on first use. Traditional Chinese (TW server) has no public data source and is not supported.
+- `ark_web` — search/read PRTS, apply corrections, learn a new meme, download story, record, skill, voice and enemy data (`fetch_text`, `refresh=true` to re-download skills/voice/enemies), sync new game stories, or check for a game update and write a digest of what is new (`updates`)
 
 ## Feedback
 

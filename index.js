@@ -4,7 +4,9 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { loadCorpus } from './源码/load.js'
+import { createLangTool } from './源码/lang.js'
 import { createLiveTools } from './源码/live.js'
+import { autoCheck } from './源码/updates.js'
 import { loadSkill } from './源码/skill.js'
 import { createTools } from './源码/tools.js'
 
@@ -43,7 +45,7 @@ export function migrateState(dataDir, stateDir, logger) {
 }
 
 /**
- * 不依赖 DSH 的核心：加载数据、建好四个工具。DSH 插件入口和 MCP 入口都用它。
+ * 不依赖 DSH 的核心：加载数据、建好五个工具。DSH 插件入口和 MCP 入口都用它。
  * 返回的工具是 { name, description, parameters, execute(args) → { text } }。
  */
 export function createArkLore(config = {}, logger) {
@@ -56,8 +58,10 @@ export function createArkLore(config = {}, logger) {
   migrateState(dataDir, stateDir, logger)
 
   const corpus = loadCorpus(dataDir, { stateDir })
-  const tools = [...createTools(corpus, config), ...createLiveTools(corpus, stateDir, config)]
-  return { corpus, tools, dataDir, stateDir }
+  const tools = [...createTools(corpus, config), createLangTool(corpus, stateDir), ...createLiveTools(corpus, stateDir, config)]
+  // autoUpdate：启动时距上次检查超过一天，就在后台查一次游戏数据更新、拉新剧情、写摘要
+  const updating = config.autoUpdate ? autoCheck({ corpus, stateDir, logger, hours: Number(config.autoUpdateHours) || 20 }) : null
+  return { corpus, tools, dataDir, stateDir, updating }
 }
 
 export function apply(ctx, config = {}) {
