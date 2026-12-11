@@ -1,0 +1,48 @@
+name: 网页版
+
+# 把网页版发到 GitHub Pages。只放插件自带内容和剧情目录，不含游戏原文。
+# 第一次用前，到仓库 Settings → Pages，把 Source 选成「GitHub Actions」。
+# 现在只能手动触发（Actions → 网页版 → Run workflow）；想每次合并自动更新，把下面 push 那段的注释去掉。
+
+on:
+  workflow_dispatch:
+  # push:
+  #   branches: [main]
+  #   paths: ['数据/**', '源码/**', '网页/**']
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci
+      # 故意不下载原文：网页里只能有自带内容
+      - name: Build
+        run: node cli.js web _site --state "$RUNNER_TEMP/empty-state"
+      - name: Check no game text
+        run: grep -q 'ARK_TEXT = null' _site/text.js
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

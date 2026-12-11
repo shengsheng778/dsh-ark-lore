@@ -280,6 +280,8 @@ export class Corpus {
         source: String(raw.source ?? '').trim(),
         pending: !lines.length,
         format: String(raw.format ?? 'dialog'),
+        // 上线先后（脚本/story-order.mjs 标的）；没有就按文件顺序
+        ...(Number.isFinite(Number(raw.order)) && raw.order != null ? { order: Number(raw.order) } : {}),
       }
       this.stories.push(story)
       this.storyById.set(id, story)
