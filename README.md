@@ -1,5 +1,41 @@
 ﻿# dsh-ark-lore · 方舟记忆库
 
+<p align="center">
+  <a href="https://www.npmjs.com/package/dsh-ark-lore"><img alt="npm" src="https://img.shields.io/npm/v/dsh-ark-lore?logo=npm&color=cb3837"></a>
+  <a href="https://github.com/shengsheng778/dsh-ark-lore/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/shengsheng778/dsh-ark-lore/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
+  <img alt="Node 20+" src="https://img.shields.io/badge/node-%E2%89%A520-339933?logo=node.js&logoColor=white">
+  <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-6f42c1">
+</p>
+
+**让 AI 真的懂《明日方舟》：干员档案、剧情台词、泰拉历时间线，问到哪查到哪，不用把设定整本塞进提示词。**
+
+DeepSeek Harness（DSH）插件，同时是 MCP 服务，Claude、Cursor、Cherry Studio 都能直接接。
+
+<p align="center"><img src="screenshots/demo.svg" alt="演示：问「整合运动跟龙门什么关系」，AI 先调 ark_find、ark_timeline、ark_read 查库，再按泰拉历作答" width="760"></p>
+
+## 一行装上
+
+| 用在哪 | 命令 |
+| --- | --- |
+| DSH（Web profile） | `dsh plugin --profile web add dsh-ark-lore` |
+| Claude Code | `claude mcp add ark-lore -- npx -y dsh-ark-lore` |
+| Claude Desktop / Cursor / Cherry Studio | MCP 配置里加 `"ark-lore": { "command": "npx", "args": ["-y", "dsh-ark-lore"] }` |
+
+DSH 桌面端用界面装，见下方[装到 DSH](#装到-dsh)。装好后让 AI 跑一次 `ark_web action=fetch_text`，剧情台词和档案原文就下载到你自己电脑上了。
+
+## 功能速览
+
+- **按需取，不占上下文**：常驻只有四个工具定义，约三百多 token；查一次几百到一千多字，有硬上限。
+- **503 个实体 + 607 个事件**：国家、城市、组织、人物、概念，事件从 1002 年铺到 1099 年，全按泰拉历排，问「后来怎么样了」能顺着时间线往下说。
+- **剧情和档案**：2326 段剧情（主线、密录、活动、肉鸽）和 423 名干员、3658 段档案，按标题、章节、别名就能搜到，原文装好后一键下载。
+- **70 条社区梗**：单独成库，不混进正史，不参与时间线。
+- **库里没有就上 PRTS 查**：`ark_web` 搜 PRTS、读页面，核实后把修正写进本地，下次直接生效；游戏出新活动也能同步。
+- **数据和代码分家**：纯 JSON/Markdown，加势力、加事件不用碰代码；自带数据检查和测试。
+- **时间线可视化**：一条命令生成单文件 HTML，按年份翻、按势力筛。
+
+## 介绍
+
 给 AI 用的《明日方舟》世界观记忆：DeepSeek Harness（DSH）插件，也能作为 MCP 服务给 Claude、Cursor 等软件用。不是把整本设定塞进提示词，而是拆成势力小文件，模型要用的时候按 id 取，一次只拿需要的那一段。
 
 插件自带：一篇《泰拉世界观总览》、503 个实体、607 个事件、70 条社区梗、一张泰拉常识卡，以及 2326 段剧情（427 主线 + 399 密录 + 1233 活动 + 267 肉鸽）和 423 名干员档案的目录。剧情台词和档案原文不随插件分发，装好后用 `ark_web action=fetch_text` 从游戏数据拉到你自己电脑上（约 38 万句、3658 段档案）。实体覆盖国家、城市、组织、人物、概念；事件从 1002 年铺到 1099 年，全部按泰拉历排。数据是纯 JSON/Markdown，跟插件代码分家，改数据不用碰代码。
@@ -49,6 +85,8 @@ dsh-ark-lore/
 ```bash
 dsh plugin --profile <你的 profile> add /绝对路径/dsh-ark-lore-1.0.0.tgz
 ```
+
+已经发到 npm，Web profile 也可以直接按包名装：`dsh plugin --profile web add dsh-ark-lore`。
 
 Web profile 可以直接加；Electron 桌面的 `desktop` profile 由应用管理，用界面装，别用命令行。
 
@@ -134,6 +172,8 @@ node 脚本/visualize.mjs --out timeline.html
 ```
 
 生成一个单文件 HTML，把 607 个事件按泰拉历年份分组；支持搜索标题/摘要/正文/势力，按势力筛选，点事件展开正文。文件不依赖服务器，双击就能开，适合自查和做视频素材。
+
+![时间线可视化](screenshots/timeline.png)
 
 还有个 `ark-lore` 技能，只在模型判断需要时加载，内容是「先 find 再 read、别背年表、按认知字段说话」。
 
