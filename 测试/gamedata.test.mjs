@@ -57,6 +57,7 @@ const TABLES = {
     equipDict: {
       uniequip_001_test: { uniEquipId: 'uniequip_001_test', uniEquipName: '测试证章', charId: 'char_9001_test', typeIcon: 'original' },
       uniequip_002_test: { uniEquipId: 'uniequip_002_test', uniEquipName: '测试模组', charId: 'char_9001_test', typeIcon: 'ccr-x', typeName1: 'CCR', typeName2: 'X' },
+      uniequip_003_test: { uniEquipId: 'uniequip_003_test', uniEquipName: '异格模组', charId: 'char_9001_test', tmplId: 'char_9004_alt', typeIcon: 'aft-x', typeName1: 'AFT', typeName2: 'X' },
     },
   },
   battleEquip: {
@@ -78,8 +79,15 @@ const TABLES = {
       ],
     },
   },
+  patch: {
+    infos: { char_9001_test: { tmplIds: ['char_9001_test', 'char_9004_alt'], default: 'char_9001_test' } },
+    patchChars: {
+      char_9004_alt: { name: '测试干员', profession: 'WARRIOR', rarity: 'TIER_6', subProfessionId: 'artsfghter', skills: [{ skillId: 'skchr_test_1' }], talents: [], potentialRanks: [] },
+    },
+  },
   charword: {
     charWords: {
+      d: { charId: 'char_9001_test', wordKey: 'char_9004_alt', voiceTitle: '交谈1', voiceText: '异格形态的语音。', voiceIndex: 1 },
       a: { charId: 'char_9001_test', wordKey: 'char_9001_test', voiceTitle: '交谈1', voiceText: '今天的风有点<@ba.kw>咸</>。', voiceIndex: 2 },
       b: { charId: 'char_9001_test', wordKey: 'char_9001_test', voiceTitle: '任命助理', voiceText: '博士，独一无二的口令是菠萝蜜。', voiceIndex: 1 },
       c: { charId: 'char_9001_test', wordKey: 'char_9001_test_skin', voiceTitle: '交谈1', voiceText: '皮肤语音。', voiceIndex: 1 },
@@ -117,7 +125,7 @@ test('描述模板：百分比、小数、负号、大小写、富文本标签',
 
 test('干员表抽成干员卡：特性、天赋取满潜、7级和专三、模组，跳过召唤物和预备干员', () => {
   const ops = fixtureOps()
-  assert.deepEqual(Object.keys(ops), ['char_9001_test'])
+  assert.deepEqual(Object.keys(ops), ['char_9001_test', 'char_9004_alt'])
   const op = ops.char_9001_test
   assert.equal(op.rarity, 6)
   assert.equal(op.profession, '术师')
@@ -133,11 +141,22 @@ test('干员表抽成干员卡：特性、天赋取满潜、7级和专三、模�
   assert.deepEqual(op.modules[0].stages[1].effects, ['特性：攻击力提升至110%', '天赋「测试天赋」：攻击力+15%'])
 })
 
+test('异格形态（char_patch_table）单独成卡，模组和语音归到自己名下', () => {
+  const alt = fixtureOps().char_9004_alt
+  assert.equal(alt.profession, '近卫')
+  assert.equal(alt.formOf, 'char_9001_test')
+  assert.deepEqual(alt.modules.map((row) => row.name), ['异格模组'])
+  assert.deepEqual(fixtureOps().char_9001_test.modules.map((row) => row.name), ['测试模组'])
+  const voices = extractVoices(TABLES.charword, TABLES.patch)
+  assert.deepEqual(voices.char_9004_alt, [{ title: '交谈1', text: '异格形态的语音。', set: '' }])
+  assert.ok(voices.char_9001_test.every((row) => row.set !== 'char_9004_alt'))
+})
+
 test('语音按默认组/皮肤组分开，敌人跳过图鉴隐藏条目', () => {
   const voices = extractVoices(TABLES.charword).char_9001_test
-  assert.deepEqual(voices.map((row) => row.title), ['任命助理', '交谈1', '交谈1'])
+  assert.deepEqual(voices.map((row) => row.title), ['任命助理', '交谈1', '交谈1', '交谈1'])
   assert.equal(voices[1].text, '今天的风有点咸。')
-  assert.equal(voices[2].set, 'char_9001_test_skin')
+  assert.deepEqual(voices.slice(2).map((row) => row.set), ['char_9001_test_skin', 'char_9004_alt'])
   const enemies = extractEnemies(TABLES.enemy)
   assert.deepEqual(enemies.map((row) => row.id), ['enemy.enemy_9001_bug'])
   assert.equal(enemies[0].level, '精英')
@@ -147,7 +166,7 @@ test('语音按默认组/皮肤组分开，敌人跳过图鉴隐藏条目', () =
 test('下载好的数据能查：技能、语音、敌人、新干员自动补卡', (t) => {
   const stateDir = stateWith(t, {
     operators: fixtureOps(),
-    voices: extractVoices(TABLES.charword),
+    voices: extractVoices(TABLES.charword, TABLES.patch),
     enemies: extractEnemies(TABLES.enemy),
   })
   const local = loadCorpus(dataDir, { stateDir })
@@ -156,15 +175,17 @@ test('下载好的数据能查：技能、语音、敌人、新干员自动补�
   const found = local.find('测试干员', 'entity')
   assert.equal(found.rows[0]?.id, 'op.char_9001_test')
   const skills = local.read('op.char_9001_test', 'skills')
-  assert.match(skills, /6★ 术师·中坚术师/)
+  assert.match(skills, /（术师形态）6★ 术师·中坚术师/)
+  assert.match(skills, /（近卫形态，异格）6★ 近卫/)
   assert.match(skills, /专精3（初始 15 \/ 消耗 30 \/ 持续 20 秒）：攻击力\+100%/)
   assert.match(skills, /模组「测试模组」（CCR-X）/)
   assert.match(skills, /只当资料引用/)
-  assert.match(local.read('op.char_9001_test'), /view=skills；语音 2 条/)
+  assert.match(local.read('op.char_9001_test'), /view=skills；语音 3 条/)
 
   const voice = local.read('测试干员', 'voice')
   assert.match(voice, /任命助理：博士，独一无二的口令是菠萝蜜/)
   assert.match(voice, /另有 1 组皮肤\/异格语音/)
+  assert.match(voice, /（近卫形态）语音 · 1 条\n交谈1：异格形态的语音/)
   assert.doesNotMatch(voice, /皮肤语音。/)
 
   const enemy = local.find('测试虫', 'enemy')
@@ -212,6 +233,7 @@ test('fetch_text 顺带下载技能/语音/敌人表，refresh 能重拉', async
     ['excel/battle_equip_table.json', TABLES.battleEquip],
     ['excel/charword_table.json', TABLES.charword],
     ['excel/enemy_handbook_table.json', TABLES.enemy],
+    ['excel/char_patch_table.json', TABLES.patch],
   ])
   t.after(net.restore)
   const tools = []
@@ -223,7 +245,7 @@ test('fetch_text 顺带下载技能/语音/敌人表，refresh 能重拉', async
   const byName = Object.fromEntries(tools.map((tool) => [tool.name, tool]))
 
   const done = await byName.ark_web.execute({ action: 'fetch_text', limit: 1 })
-  assert.match(done.text, /游戏数据：干员技能 1 条，干员语音 1 条，敌人图鉴 1 条/)
+  assert.match(done.text, /游戏数据：干员技能 2 条，干员语音 2 条，敌人图鉴 1 条/)
   const skills = await byName.ark_read.execute({ id: 'op.char_9001_test', view: 'skills' })
   assert.match(skills.text, /测试技能/)
   const enemy = await byName.ark_find.execute({ query: '测试虫', kind: 'enemy' })
@@ -231,12 +253,12 @@ test('fetch_text 顺带下载技能/语音/敌人表，refresh 能重拉', async
 
   const before = net.calls.length
   const refreshed = await byName.ark_web.execute({ action: 'fetch_text', refresh: true })
-  assert.match(refreshed.text, /重新下载了：干员技能 1 条/)
-  assert.equal(net.calls.filter((url) => url.includes('excel/')).length - net.calls.slice(0, before).filter((url) => url.includes('excel/')).length, 6)
+  assert.match(refreshed.text, /重新下载了：干员技能 2 条/)
+  assert.equal(net.calls.filter((url) => url.includes('excel/')).length - net.calls.slice(0, before).filter((url) => url.includes('excel/')).length, 7)
 
   // 重启后从 stateDir 读回来
   const again = loadCorpus(dataDir, { stateDir })
-  assert.equal(again.stats().operators, 1)
+  assert.equal(again.stats().operators, 2)
   assert.equal(again.stats().enemies, 1)
 })
 
@@ -247,6 +269,9 @@ test('真数据：能天使技能和模组、台词搜索、敌人图鉴', needT
   assert.match(skills, /模组「/)
   assert.doesNotMatch(skills, /[{}]|<@/)
   assert.match(corpus.read('能天使', 'voice'), /任命助理：/)
+  const amiya = corpus.read('阿米娅', 'skills')
+  assert.match(amiya, /（近卫形态，异格）/)
+  assert.match(amiya, /（医疗形态，异格）/)
 
   const lines = corpus.find('派对', 'line', 6, { speaker: '能天使' })
   assert.ok(lines.rows.length >= 3)

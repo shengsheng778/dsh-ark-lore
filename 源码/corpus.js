@@ -315,7 +315,9 @@ export class Corpus {
         if (!op?.name) continue
         this.operators.set(charId, op)
         if (this.entityByChar.has(charId)) continue
-        let entityId = this.byId.has(`op.${charId}`) ? `op.${charId}` : ''
+        // 异格形态（阿米娅近卫/医疗）挂到本体的卡上
+        let entityId = op.formOf ? this.entityByChar.get(op.formOf) ?? '' : ''
+        if (!entityId && this.byId.has(`op.${charId}`)) entityId = `op.${charId}`
         if (!entityId) {
           // 主线人物（阿米娅、陈……）的实体 id 不带 op. 前缀，按名字认
           const byName = this.aliasToId.get(norm(op.name))
@@ -933,7 +935,8 @@ export class Corpus {
     const parts = []
     for (const charId of chars) {
       const op = this.operators.get(charId)
-      parts.push(`【${op.name}】${op.rarity}★ ${op.profession}${op.branch ? `·${op.branch}` : ''}`)
+      const form = chars.length > 1 ? `（${op.profession}形态${op.formOf ? '，异格' : ''}）` : ''
+      parts.push(`【${op.name}】${form}${op.rarity}★ ${op.profession}${op.branch ? `·${op.branch}` : ''}`)
       if (parts.length === 1) parts.push(QUOTE_NOTICE)
       if (op.trait) parts.push(`特性：${op.trait}`)
       if (op.talents.length) {
@@ -982,7 +985,9 @@ export class Corpus {
       const list = this.voices.get(charId)
       const main = list.filter((voice) => !voice.set)
       const extra = new Set(list.filter((voice) => voice.set).map((voice) => voice.set))
-      parts.push(`【${this.operators.get(charId)?.name ?? entity.name}】语音 · ${main.length} 条`)
+      const op = this.operators.get(charId)
+      const form = chars.length > 1 && op ? `（${op.profession}形态）` : ''
+      parts.push(`【${op?.name ?? entity.name}】${form}语音 · ${main.length} 条`)
       if (parts.length === 1) parts.push(QUOTE_NOTICE)
       for (const voice of main) parts.push(`${voice.title}：${voice.text}`)
       if (extra.size) parts.push(`另有 ${extra.size} 组皮肤/异格语音没列出。`)

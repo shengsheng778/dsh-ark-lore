@@ -118,7 +118,7 @@ node 脚本/query.mjs read story.obt.main.level_main_01-01_beg summary
 - 敌人图鉴：`ark_find query=<名字> kind=enemy`，`ark_read enemy.<id>` 给编号、级别、攻击方式、能力和图鉴描述。图鉴隐藏的条目不收。
 - 游戏更新后想刷新技能/语音/敌人：`ark_web action=fetch_text refresh=true`，或 `node 脚本/fetch-text.mjs --refresh`。
 
-已知不全：阿米娅的近卫、医疗形态在游戏数据里单独放在另一张表，这一版只收了术师形态的技能，语音那边能看到另外几组。
+阿米娅这种有异格形态的，`view=skills` 和 `view=voice` 会把术师、近卫、医疗三个形态分开列。
 
 ## 配置
 

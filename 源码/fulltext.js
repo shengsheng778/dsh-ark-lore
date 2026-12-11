@@ -124,8 +124,8 @@ export function readTextCache(stateDir) {
 
 // 每份数据要哪几张表、怎么抽
 const GAMEDATA_PARTS = {
-  operators: { label: '干员技能', tables: ['character', 'skill', 'uniequip', 'battleEquip'], extract: extractOperators },
-  voices: { label: '干员语音', tables: ['charword'], extract: (tables) => extractVoices(tables.charword) },
+  operators: { label: '干员技能', tables: ['character', 'patch', 'skill', 'uniequip', 'battleEquip'], extract: extractOperators },
+  voices: { label: '干员语音', tables: ['charword', 'patch'], extract: (tables) => extractVoices(tables.charword, tables.patch) },
   enemies: { label: '敌人图鉴', tables: ['enemy'], extract: (tables) => extractEnemies(tables.enemy) },
 }
 

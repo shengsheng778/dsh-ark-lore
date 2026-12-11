@@ -2,7 +2,7 @@
 
 ## 未发布
 
-- 干员技能：`ark_read <干员> view=skills` 查特性、天赋、潜能、技能（7 级和专精 3）、模组。
+- 干员技能：`ark_read <干员> view=skills` 查特性、天赋、潜能、技能（7 级和专精 3）、模组；阿米娅的近卫、医疗形态分开列。
 - 干员语音：`ark_read <干员> view=voice`。
 - 台词全文搜索：`ark_find kind=line`，在剧情台词和干员语音里搜原句，可按说话人过滤；`ark_read <剧情id>#<句号>` 读那句前后文。
 - 敌人图鉴：`ark_find kind=enemy`、`ark_read enemy.<id>`。

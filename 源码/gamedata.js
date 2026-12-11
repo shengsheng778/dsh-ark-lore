@@ -8,6 +8,7 @@ export const GAMEDATA_TABLES = {
   battleEquip: 'excel/battle_equip_table.json',
   charword: 'excel/charword_table.json',
   enemy: 'excel/enemy_handbook_table.json',
+  patch: 'excel/char_patch_table.json',
 }
 
 export const PROFESSION_LABEL = {
@@ -122,7 +123,8 @@ function extractModules(charId, uniequip, battleEquip) {
   const out = []
   const dict = uniequip?.equipDict ?? {}
   for (const equip of Object.values(dict)) {
-    if (equip?.charId !== charId) continue
+    // 异格形态（比如阿米娅近卫）的模组挂在本体 charId 下，用 tmplId 区分
+    if ((equip?.tmplId || equip?.charId) !== charId) continue
     if (String(equip.typeIcon ?? '').toLowerCase() === 'original') continue
     const stages = []
     for (const phase of battleEquip?.[equip.uniEquipId]?.phases ?? []) {
@@ -149,12 +151,27 @@ function extractModules(charId, uniequip, battleEquip) {
   return out
 }
 
-/** character_table + skill_table + 模组两张表 → { charId: 干员卡 }，跳过预备干员、召唤物和装置。 */
-export function extractOperators({ character, skill, uniequip, battleEquip }) {
+/** char_patch_table → { 异格 charId: 本体 charId }，比如 char_1001_amiya2 → char_002_amiya。 */
+export function patchForms(patch) {
+  const out = {}
+  for (const [base, info] of Object.entries(patch?.infos ?? {})) {
+    for (const id of info?.tmplIds ?? []) if (id !== base) out[id] = base
+  }
+  return out
+}
+
+/**
+ * character_table + skill_table + 模组两张表（+ 可选 char_patch_table）→ { charId: 干员卡 }，
+ * 跳过预备干员、召唤物和装置。异格形态（阿米娅近卫/医疗）带 formOf 指回本体。
+ */
+export function extractOperators({ character, skill, uniequip, battleEquip, patch }) {
   const subNames = {}
   for (const [id, row] of Object.entries(uniequip?.subProfDict ?? {})) subNames[id] = row?.subProfessionName ?? ''
+  const forms = patchForms(patch)
+  const rows = [...Object.entries(character ?? {}), ...Object.entries(patch?.patchChars ?? {})]
   const out = {}
-  for (const [charId, row] of Object.entries(character ?? {})) {
+  for (const [charId, row] of rows) {
+    if (out[charId]) continue
     if (!charId.startsWith('char_') || !row || row.isNotObtainable) continue
     if (!PROFESSION_LABEL[row.profession]) continue
     const traitCandidate = lastCandidate(row.trait)
@@ -183,20 +200,26 @@ export function extractOperators({ character, skill, uniequip, battleEquip }) {
       skills,
       modules: extractModules(charId, uniequip, battleEquip),
     }
+    if (forms[charId]) out[charId].formOf = forms[charId]
   }
   return out
 }
 
-/** charword_table → { charId: [{ title, text, set }] }。set 是语音组：和 charId 一样就是默认语音，否则是皮肤/异格的语音。 */
-export function extractVoices(charword) {
+/**
+ * charword_table → { charId: [{ title, text, set }] }。set 是语音组：空的是默认语音，否则是皮肤语音。
+ * 给了 char_patch_table 时，异格形态的语音（游戏里挂在本体下）归到异格自己的 charId。
+ */
+export function extractVoices(charword, patch) {
+  const forms = patchForms(patch)
   const out = {}
   for (const row of Object.values(charword?.charWords ?? {})) {
     if (!row?.charId || !row.voiceText) continue
-    const list = out[row.charId] ?? (out[row.charId] = [])
+    const owner = forms[row.wordKey] === row.charId ? row.wordKey : row.charId
+    const list = out[owner] ?? (out[owner] = [])
     list.push({
       title: String(row.voiceTitle ?? '').trim(),
       text: stripRich(row.voiceText),
-      set: row.wordKey && row.wordKey !== row.charId ? String(row.wordKey) : '',
+      set: row.wordKey && row.wordKey !== owner ? String(row.wordKey) : '',
       index: Number(row.voiceIndex) || 0,
     })
   }
