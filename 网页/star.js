@@ -342,7 +342,9 @@
         const el = chips[s.i]
         if (!el) return
         const up = s.y < cy - 10
-        el.style.left = `${s.x}px`
+        // 卡片别压到右边扇出的条目上
+        const half = el.offsetWidth / 2
+        el.style.left = `${compact ? s.x : Math.min(s.x, fanLeft - half - 10)}px`
         el.style.top = `${up ? s.y - s.r - 12 : s.y + s.r + 12}px`
         el.style.transform = up ? 'translate(-50%,-100%)' : 'translate(-50%,0)'
       })
@@ -364,5 +366,147 @@
     }
   }
 
-  window.ArkStar = { mount }
+  // 字符串 → 种子，让每个条目都有一块自己的源石
+  const seedOf = (text) => { let h = 2166136261; for (const ch of String(text)) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return (Math.abs(h) % 2147483646) + 1 }
+  const isLight = () => document.documentElement.dataset.theme === 'light'
+  const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  function fit(cv, ctx) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    const w = cv.clientWidth
+    const h = cv.clientHeight
+    cv.width = Math.round(w * dpr)
+    cv.height = Math.round(h * dpr)
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    return [w, h]
+  }
+
+  /**
+   * 全站星空背景（首页以外）：深档是星尘 + 右上一团源石橙星云 + 慢慢往外飘的细光线；
+   * 浅档是极淡的网点 + 两段转得很慢的橙色断弧。画在 position:fixed 的 canvas 上，页面内容是半透明玻璃。
+   */
+  function mountAmbient(cv) {
+    const ctx = cv.getContext('2d')
+    const rnd = rng(5)
+    const dust = Array.from({ length: 220 }, () => [rnd(), rnd(), rnd()])
+    const rays = Array.from({ length: 36 }, () => [rnd() * 6.283, rnd(), 0.2 + rnd() * 0.8])
+    const still = reduced()
+    const t0 = performance.now()
+    let W = 0
+    let H = 0
+    let raf = 0
+    let last = 0
+    const frame = (now) => {
+      raf = still ? 0 : requestAnimationFrame(frame)
+      // 背景不用 60 帧，30 帧够了
+      if (!still && now - last < 33) return
+      last = now
+      if (W < 10 || H < 10) return
+      const t = still ? 3 : (now - t0) / 1000
+      const light = isLight()
+      ctx.clearRect(0, 0, W, H)
+      const ox = W * 0.82
+      const oy = H * 0.18
+      const R = Math.max(W, H) * 0.32
+      if (!light) {
+        for (const [x, y, s] of dust) {
+          ctx.globalAlpha = (0.12 + 0.4 * s) * (0.7 + 0.3 * Math.sin(t * (0.5 + s) + x * 40))
+          ctx.fillStyle = '#fff'
+          ctx.fillRect(x * W, y * H, s > 0.85 ? 1.6 : 1.1, s > 0.85 ? 1.6 : 1.1)
+        }
+        ctx.globalAlpha = 1
+        const neb = ctx.createRadialGradient(ox, oy, 0, ox, oy, R)
+        neb.addColorStop(0, 'rgba(255,120,50,.16)'); neb.addColorStop(0.4, 'rgba(255,90,31,.06)'); neb.addColorStop(1, 'rgba(255,90,31,0)')
+        ctx.fillStyle = neb; ctx.fillRect(0, 0, W, H)
+        const halo = ctx.createRadialGradient(W * 0.3, H * 0.85, 0, W * 0.3, H * 0.85, R * 1.2)
+        halo.addColorStop(0, 'rgba(200,210,230,.05)'); halo.addColorStop(1, 'rgba(200,210,230,0)')
+        ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H)
+        ctx.lineWidth = 0.7
+        for (const [a, l, s] of rays) {
+          const r0 = R * (0.25 + ((t * 0.04 * s + l) % 1) * 1.6)
+          const r1 = r0 + R * 0.12 * s
+          ctx.strokeStyle = `rgba(255,255,255,${0.05 + 0.1 * s})`
+          ctx.beginPath(); ctx.moveTo(ox + Math.cos(a) * r0, oy + Math.sin(a) * r0); ctx.lineTo(ox + Math.cos(a) * r1, oy + Math.sin(a) * r1); ctx.stroke()
+        }
+      } else {
+        ctx.fillStyle = 'rgba(20,22,26,.06)'
+        for (let x = 12; x < W; x += 22) for (let y = 12; y < H; y += 22) ctx.fillRect(x, y, 1, 1)
+        const neb = ctx.createRadialGradient(ox, oy, 0, ox, oy, R)
+        neb.addColorStop(0, 'rgba(255,120,60,.10)'); neb.addColorStop(1, 'rgba(255,120,60,0)')
+        ctx.fillStyle = neb; ctx.fillRect(0, 0, W, H)
+        ctx.strokeStyle = 'rgba(240,74,18,.35)'; ctx.lineCap = 'round'
+        for (const [s, l, w, k] of [[0.3, 0.6, 3, 0.55], [2.4, 0.35, 2, 0.55], [4.2, 0.5, 2, 0.75]]) {
+          ctx.lineWidth = w; ctx.beginPath(); ctx.arc(ox, oy, R * k, s + t * 0.03, s + l + t * 0.03); ctx.stroke()
+        }
+        ctx.lineCap = 'butt'
+      }
+    }
+    const ro = new ResizeObserver(() => { [W, H] = fit(cv, ctx); if (still) frame(performance.now()) })
+    ro.observe(cv)
+    ;[W, H] = fit(cv, ctx)
+    raf = requestAnimationFrame(frame)
+    return { redraw: () => frame(performance.now() + 1000), destroy() { cancelAnimationFrame(raf); ro.disconnect() } }
+  }
+
+  /**
+   * 小号星图：一块按 key 生成的源石，外面一圈倾斜轨道上转着 sats 颗玻璃球卫星（前后有遮挡）。
+   * 用在详情页标题区和关系图谱中心点。sats=0 只画源石。
+   */
+  function mountBadge(cv, { key = '', sats = 3, ring = true } = {}) {
+    const ctx = cv.getContext('2d')
+    const rnd = rng(seedOf(key))
+    const core = druse(rnd, { shards: 7 + Math.floor(rnd() * 6), spread: 0.8 + rnd() * 0.4 })
+    const orbit = Array.from({ length: sats }, (_, i) => ({ a: (i / Math.max(1, sats)) * 6.283 + rnd() * 0.5, r: 0.07 + rnd() * 0.04 }))
+    const spin = 0.12 + rnd() * 0.1
+    const tilt = -0.25 - rnd() * 0.2
+    const still = reduced()
+    const t0 = performance.now()
+    let W = 0
+    let H = 0
+    let raf = 0
+    const ball = (x, y, r, light, front) => {
+      const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r)
+      if (light) { g.addColorStop(0, '#fff'); g.addColorStop(0.65, '#D6DADE'); g.addColorStop(1, '#969CA2') } else { g.addColorStop(0, '#4A4E55'); g.addColorStop(0.7, '#1A1C20'); g.addColorStop(1, '#0B0C0E') }
+      ctx.globalAlpha = front ? 1 : 0.55
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill()
+      ctx.strokeStyle = light ? 'rgba(255,255,255,.9)' : 'rgba(255,255,255,.35)'
+      ctx.lineWidth = Math.max(1, r * 0.12); ctx.lineCap = 'round'
+      ctx.beginPath(); ctx.arc(x, y, r * 0.7, 3.6, 4.4); ctx.stroke(); ctx.lineCap = 'butt'
+      ctx.globalAlpha = 1
+    }
+    const frame = (now) => {
+      raf = still ? 0 : requestAnimationFrame(frame)
+      if (W < 20 || H < 20) return
+      const t = still ? 3 : (now - t0) / 1000
+      const light = isLight()
+      ctx.clearRect(0, 0, W, H)
+      const cx = W / 2
+      const cy = H / 2
+      const R = Math.min(W, H) * 0.3
+      const pulse = 0.85 + 0.15 * Math.sin(t * 2.2)
+      const fire = ctx.createRadialGradient(cx, cy + R * 0.3, 0, cx, cy + R * 0.2, R * 1.3)
+      fire.addColorStop(0, `rgba(255,210,150,${0.85 * pulse})`); fire.addColorStop(0.25, `rgba(255,120,45,${0.55 * pulse})`); fire.addColorStop(1, 'rgba(255,60,20,0)')
+      ctx.save(); ctx.globalCompositeOperation = light ? 'source-over' : 'lighter'; if (light) ctx.globalAlpha = 0.55
+      ctx.fillStyle = fire; ctx.beginPath(); ctx.arc(cx, cy + R * 0.2, R * 1.3, 0, 6.283); ctx.fill(); ctx.restore()
+      // 轨道：一个压扁的椭圆，卫星按 z 分前后两批画
+      const pos = orbit.map((o) => {
+        const a = o.a + t * spin
+        return { x: cx + Math.cos(a) * R * 1.55, y: cy + Math.sin(a) * R * 1.55 * Math.sin(-tilt) + R * 0.15, z: Math.sin(a), r: R * (o.r * 3.2) * (0.85 + 0.15 * Math.sin(a)) }
+      })
+      if (ring) {
+        ctx.strokeStyle = light ? 'rgba(240,74,18,.55)' : 'rgba(255,255,255,.16)'
+        ctx.lineWidth = 1
+        ctx.beginPath(); ctx.ellipse(cx, cy + R * 0.15, R * 1.55, R * 1.55 * Math.sin(-tilt), 0, 0, 6.283); ctx.stroke()
+      }
+      for (const p of pos) if (p.z < 0) ball(p.x, p.y, p.r, light, false)
+      drawDruse(ctx, core, cx, cy, R, t * 0.2, tilt, pulse, light)
+      for (const p of pos) if (p.z >= 0) ball(p.x, p.y, p.r, light, true)
+    }
+    const ro = new ResizeObserver(() => { [W, H] = fit(cv, ctx); if (still) frame(performance.now()) })
+    ro.observe(cv)
+    ;[W, H] = fit(cv, ctx)
+    raf = requestAnimationFrame(frame)
+    return { redraw: () => frame(performance.now()), destroy() { cancelAnimationFrame(raf); ro.disconnect() } }
+  }
+
+  window.ArkStar = { mount, mountAmbient, mountBadge }
 })()

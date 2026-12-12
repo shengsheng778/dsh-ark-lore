@@ -308,7 +308,8 @@
   const evItem = (event, here) => `<li${here ? ' class="here"' : ''}><span class="date">${esc(dateOf(event.time))}</span><span class="t">${here ? esc(event.title) : link(event.id, event.title)}</span></li>`
   // 每条顶上一块「封面」：编号小标签 + 大标题 + 细线隔开的外文副标题，纹理和主题色按势力换
   // 每条顶上一块标题区：小标签 + 大标题 + 外文副标题，背后一点源石橙的暗晕。全站只用这一种彩色，不再按势力换色
-  const head = (label, title, meta, en) => '<header class="band"><div class="band-fx" aria-hidden="true"></div>'
+  // 右边是这一条专属的小星图：按标题生成的一块源石，外圈转着几颗卫星
+  const head = (label, title, meta, en) => `<header class="band"><div class="band-fx" aria-hidden="true"><canvas class="band-cv" data-key="${esc(title)}"></canvas></div>`
     + `${back}<span class="label band-code">${label}</span><h1 class="card-title">${esc(title)}</h1>`
     + (en ? `<div class="band-sub"><span class="rule"></span><em>${esc(en)}</em></div>` : '')
     + (meta ? `<div class="card-meta">${meta}</div>` : '') + '</header>'
@@ -391,6 +392,22 @@
     if (!box || !window.ArkStar) return
     star = window.ArkStar.mount(box, { nodes: starNodes(), sel: homeSel })
   }
+  // 详情页标题区和图谱中心的小星图；换页时把上一页的停掉
+  let badges = []
+  function mountBadges() {
+    for (const b of badges) b.destroy()
+    badges = []
+    if (!window.ArkStar) return
+    for (const cv of $('detail').querySelectorAll('.band-cv')) {
+      const key = cv.dataset.key || ''
+      let sats = 2
+      for (const ch of key) sats += ch.codePointAt(0)
+      badges.push(window.ArkStar.mountBadge(cv, { key, sats: 2 + (sats % 3) }))
+    }
+    const core = $('graph-core')
+    if (core) badges.push(window.ArkStar.mountBadge(core, { key: core.dataset.key, sats: 0, ring: false }))
+  }
+
   function pickSat(i) {
     homeSel = i
     const box = $('star')
@@ -515,7 +532,11 @@
     theme = themeOf(id, kind)
     if (state.cat === 'graph' && !state.q) box.innerHTML = `<div>${graphHtml(id)}</div>`
     else if (state.cat === 'compare' && !state.q) box.innerHTML = `<div>${compareHtml(id)}</div>`
-    else if (!id) box.innerHTML = `<div>${homeHtml()}</div>`
+    else if (!id) {
+      const at = state.cat ? starNodes().findIndex((n) => n.key === state.cat) : -1
+      if (at >= 0) homeSel = at
+      box.innerHTML = `<div>${homeHtml()}</div>`
+    }
     else if (kind === 'canon') box.innerHTML = `<div>${canonHtml()}</div>`
     else if (kind === 'entity') box.innerHTML = `<div>${entityHtml(corpus.byId.get(id))}</div>`
     else if (kind === 'event') box.innerHTML = `<div>${eventHtml(corpus.eventById.get(id))}</div>`
@@ -527,6 +548,7 @@
     if (state.cat === 'graph' && !state.q) mountGraph()
     if ($('star')) mountStar()
     else if (star) { star.destroy(); star = null }
+    mountBadges()
     document.title = kind && kind !== 'canon' ? `${nameOf(id)} · 方舟记忆库` : kind === 'canon' ? '泰拉常识 · 方舟记忆库' : '方舟记忆库'
     if (isTool(state.cat) && !state.q) document.title = `${state.cat === 'graph' ? '关系图谱' : '考据对照'}${id ? ` · ${nameOf(id)}` : ''} · 方舟记忆库`
   }
@@ -774,16 +796,43 @@
     }).join('')
     const dots = nodes.map((n, i) => {
       const isCenter = n.id === graphView.center
-      const r = isCenter ? 11 : Math.min(9, 4 + Math.log2(1 + (degree.get(i) || 1)))
+      const r = isCenter ? 22 : Math.min(12, 5 + Math.log2(1 + (degree.get(i) || 1)) * 1.4)
+      // 星图那套：人物是玻璃球，事件是一根小源石尖晶，势力和其他是带一圈轨道的玻璃球；中心点由上面的小星图画
       let shape
-      if (n.kind === 'person') shape = `<circle r="${r.toFixed(1)}"></circle>`
-      else if (n.kind === 'event') shape = `<rect x="${-r * 0.75}" y="${-r * 0.75}" width="${r * 1.5}" height="${r * 1.5}" transform="rotate(45)"></rect>`
-      else shape = `<rect x="${-r}" y="${-r}" width="${r * 2}" height="${r * 2}"></rect>`
+      if (isCenter) shape = `<circle class="hit" r="${r}"></circle>`
+      else if (n.kind === 'person') shape = `<circle class="orb" r="${r.toFixed(1)}"></circle><path class="shine" d="M${(-r * 0.55).toFixed(1)} ${(-r * 0.2).toFixed(1)} A${(r * 0.62).toFixed(1)} ${(r * 0.62).toFixed(1)} 0 0 1 ${(-r * 0.15).toFixed(1)} ${(-r * 0.6).toFixed(1)}"></path>`
+      else if (n.kind === 'event') shape = `<path class="shard" d="M0 ${(-r * 1.3).toFixed(1)} L${(r * 0.55).toFixed(1)} ${(-r * 0.2).toFixed(1)} L${(r * 0.35).toFixed(1)} ${(r * 0.9).toFixed(1)} L${(-r * 0.4).toFixed(1)} ${(r * 0.9).toFixed(1)} L${(-r * 0.6).toFixed(1)} ${(-r * 0.15).toFixed(1)} Z"></path><path class="vein" d="M0 ${(-r * 1.1).toFixed(1)} L${(-r * 0.05).toFixed(1)} ${(r * 0.8).toFixed(1)}"></path>`
+      else shape = `<ellipse class="orbit" rx="${(r * 1.6).toFixed(1)}" ry="${(r * 0.55).toFixed(1)}" transform="rotate(-18)"></ellipse><circle class="orb" r="${r.toFixed(1)}"></circle>`
       const label = n.label.length > 12 ? `${n.label.slice(0, 11)}…` : n.label
       return `<g class="n n-${n.kind}${isCenter ? ' center' : ''}${n.layer === 2 ? ' far' : ''}" data-node="${esc(n.id)}" transform="translate(${n.x.toFixed(1)},${n.y.toFixed(1)})" tabindex="0" role="link" aria-label="${esc(n.label)}">`
         + `${isCenter ? `<circle class="halo" r="${r + 6}"></circle>` : ''}${shape}<text y="${(r + 14).toFixed(0)}">${esc(label)}</text><title>${esc(`${n.label}（${KIND_LABEL[n.kind] || ''}）`)}</title></g>`
     }).join('')
-    svg.innerHTML = `<g class="edges">${lines}</g><g class="nodes">${dots}</g>`
+    // 和中心相连的线上跑一颗小光点，像首页卫星连线
+    const ci = nodes.findIndex((n) => n.id === graphView.center)
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const runners = still ? '' : links.map((l, i) => ({ l, i })).filter(({ l }) => l.s === ci || l.t === ci).slice(0, 14).map(({ l, i }) => {
+      const a = nodes[l.t === ci ? l.s : l.t]
+      const b = nodes[ci]
+      const mx = (a.x + b.x) / 2 + (b.y - a.y) * 0.12
+      const my = (a.y + b.y) / 2 - (b.x - a.x) * 0.12
+      return `<ellipse class="runner" rx="5" ry="1.8"><animateMotion dur="${(2.4 + (i % 5) * 0.5).toFixed(1)}s" repeatCount="indefinite" rotate="auto" path="M${a.x.toFixed(1)} ${a.y.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}"></animateMotion></ellipse>`
+    }).join('')
+    const defs = '<defs><radialGradient id="g-orb" cx="35%" cy="30%" r="75%"><stop offset="0" class="s0"></stop><stop offset=".65" class="s1"></stop><stop offset="1" class="s2"></stop></radialGradient>'
+      + '<linearGradient id="g-shard" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="k0"></stop><stop offset="1" class="k1"></stop></linearGradient></defs>'
+    svg.innerHTML = `${defs}<g class="edges">${lines}</g><g class="runners">${runners}</g><g class="nodes">${dots}</g>`
+    // 中心点：一块按名字生成的源石，叠在 SVG 下面
+    const box = svg.parentElement
+    box.querySelector('.graph-core')?.remove()
+    const dot = svg.querySelector('.n.center .halo')
+    if (ci >= 0 && dot) {
+      const size = 160
+      const at = dot.getBoundingClientRect()
+      const base = box.getBoundingClientRect()
+      const x = at.left + at.width / 2 - base.left
+      const y = at.top + at.height / 2 - base.top
+      box.insertAdjacentHTML('afterbegin', `<canvas class="graph-core" id="graph-core" data-key="${esc(nodes[ci].label)}" style="left:${(x - size / 2).toFixed(0)}px;top:${(y - size * 0.62).toFixed(0)}px;width:${size}px;height:${size}px"></canvas>`)
+    }
+    mountBadges()
     graphView.links = links
   }
 
@@ -966,6 +1015,9 @@
     syncTheme()
   })
   syncTheme()
+  // 首页以外的星空背景；切主题时背景、星图、小源石都重画一下
+  const ambient = window.ArkStar && $('ambient') ? window.ArkStar.mountAmbient($('ambient')) : null
+  $('theme').addEventListener('click', () => { if (ambient) ambient.redraw(); if (star) star.redraw(); for (const b of badges) b.redraw() })
 
   const s = corpus.stats()
   $('foot-stats').textContent = `ENTITIES ${s.entities} / EVENTS ${s.events} / STORIES ${s.stories} / MEMES ${s.memes}${TEXT ? ' / LOCAL TEXT' : ' / INDEX ONLY'}`

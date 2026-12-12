@@ -5,7 +5,18 @@ body.playing .layout { display: none; }
 .play { flex: 1; min-height: 0; overflow: auto; }
 .play[hidden] { display: none; }
 .play-inner { max-width: 1120px; margin: 0 auto; padding: 30px 40px 64px; }
-.play-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.play-head { position: relative; overflow: hidden; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; min-height: 150px; padding: 26px 28px 22px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); backdrop-filter: blur(14px); }
+.play-head > div:not(.play-fx), .play-head > button { position: relative; z-index: 1; }
+.play-head > button { margin-right: 170px; }
+.play-fx { position: absolute; inset: 0; pointer-events: none; }
+.play-cv { position: absolute; right: 6px; top: 50%; width: 170px; height: 170px; transform: translateY(-50%); display: block; }
+body.playing .ambient { display: block; }
+@media (max-width: 720px) {
+  .play-head { min-height: 0; padding: 18px; align-items: center; }
+  .play-head .label { white-space: nowrap; }
+  .play-head > button { margin-right: 64px; white-space: nowrap; flex: none; }
+  .play-cv { width: 100px; height: 100px; right: -8px; }
+}
 .play-head .card-title { margin-bottom: 0; }
 .play .tabs button .label { margin-left: 6px; font-size: 10px; }
 .play .tabs button .num { margin-right: 2px; }

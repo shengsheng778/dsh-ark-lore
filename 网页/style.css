@@ -159,6 +159,12 @@ button { font: inherit; color: inherit; }
 .btn-ghost:hover { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-text); text-decoration: none; }
 .theme { height: 32px; padding: 0 14px; font-size: 11px; text-transform: uppercase; }
 
+/* ---------- 星空背景：首页以外都有，页面是盖在上面的玻璃 ---------- */
+.ambient { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; display: block; }
+body.is-home .ambient { display: none; }
+body:not(.is-home) { background: var(--bg); }
+.detail { background: transparent; }
+
 /* ---------- 布局：侧栏 + 列表 + 详情；首页把列表收起来，星图占满 ---------- */
 .layout {
   flex: 1;
@@ -169,8 +175,8 @@ button { font: inherit; color: inherit; }
 body.is-home .layout { grid-template-columns: 220px 1fr; }
 body.is-home .list { display: none; }
 .side, .list, .detail { overflow-y: auto; min-height: 0; position: relative; }
-.side { border-right: 1px solid var(--line); padding: 16px 12px; background: var(--panel); }
-.list { border-right: 1px solid var(--line); }
+.side { border-right: 1px solid var(--line); padding: 16px 12px; background: var(--panel); backdrop-filter: blur(14px); }
+.list { border-right: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: blur(10px); }
 
 .side .label { padding: 16px 10px 8px; display: block; }
 .side button {
@@ -243,6 +249,11 @@ body.is-home .list { display: none; }
 .item[aria-current="true"]::before { content: ""; position: absolute; left: -5px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
 .item[aria-current="true"] .num { color: var(--accent-text); }
 .item .num { font-size: 11px; grid-row: 1 / 3; align-self: center; }
+/* 列表像星图的条目列：左边一条细线串起一颗颗小星点 */
+.item::after { content: ""; position: absolute; left: -2px; top: 50%; width: 4px; height: 4px; margin-top: -2px; border-radius: 50%; background: var(--line-strong); }
+.item[aria-current="true"]::after { display: none; }
+.item:hover::after { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+.list { background-image: linear-gradient(var(--line), var(--line)); background-size: 1px 100%; background-position: 8px 0; background-repeat: no-repeat; background-attachment: local; }
 .item .name { font-weight: 600; font-size: 15px; line-height: 1.4; }
 .item .sub { grid-column: 2; color: var(--text-2); font-size: 12.5px; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .group { padding: 14px 20px 4px; }
@@ -368,7 +379,10 @@ a.tag:hover { background: var(--accent); color: var(--on-accent); text-decoratio
   position: relative;
   padding: 30px 32px 26px;
   border-radius: 14px;
-  background: var(--bg-raised);
+  min-height: 220px;
+  padding-right: 240px;
+  background: var(--panel);
+  backdrop-filter: blur(14px);
   box-shadow: inset 0 0 0 1px var(--line), var(--shadow);
   overflow: hidden;
   isolation: isolate;
@@ -384,21 +398,10 @@ a.tag:hover { background: var(--accent); color: var(--on-accent); text-decoratio
   border-radius: 50%;
   background: radial-gradient(circle, rgba(255, 120, 50, .2), rgba(255, 90, 31, .05) 45%, transparent 70%);
 }
-.band-fx::after {
-  content: "";
-  position: absolute;
-  right: 48px;
-  top: 34px;
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  border: 1px solid var(--line-strong);
-  box-shadow: 0 0 0 12px var(--bg-raised), 0 0 0 13px var(--line);
-  opacity: .7;
-}
+.band-cv { position: absolute; right: 10px; top: 50%; width: 230px; height: 230px; transform: translateY(-50%); display: block; }
 .band-code { display: block; }
-.band .back { position: absolute; right: 18px; top: 18px; margin: 0; }
-.band .card-title { font-size: clamp(30px, 3vw, 44px); font-weight: 800; letter-spacing: .02em; line-height: 1.15; margin: 14px 0 0; max-width: calc(100% - 110px); }
+.band .back { position: absolute; right: 18px; top: 18px; margin: 0; z-index: 2; }
+.band .card-title { font-size: clamp(30px, 3vw, 44px); font-weight: 800; letter-spacing: .02em; line-height: 1.15; margin: 14px 0 0; }
 .band .card-meta { margin-top: 12px; }
 .band-sub { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
 .band-sub .rule { flex: 0 0 32px; height: 1px; background: var(--line-strong); }
@@ -452,7 +455,7 @@ a.tag:hover { background: var(--accent); color: var(--on-accent); text-decoratio
 .star-fan .row:hover, .star-fan .row:focus-visible { text-decoration: none; background: var(--accent-soft); }
 .star-fan .row:hover::before { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
 .star-fan .row:hover b { color: var(--accent-text); }
-.star-fan .row b { font-size: 13.5px; font-weight: 600; line-height: 1.3; }
+.star-fan .row b { font-size: 13.5px; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .star-fan .row small { font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .home-more { padding: 8px 40px 56px; max-width: 1100px; }
 
@@ -463,7 +466,8 @@ a.tag:hover { background: var(--accent); color: var(--on-accent); text-decoratio
   display: block;
   padding: 16px 18px 18px;
   border-radius: var(--radius);
-  background: var(--bg-raised);
+  background: var(--panel);
+  backdrop-filter: blur(10px);
   box-shadow: inset 0 0 0 1px var(--line), var(--shadow-s);
   color: var(--text);
   transition: transform 180ms var(--ease), box-shadow 180ms var(--ease);
@@ -523,10 +527,11 @@ a.tag:hover { background: var(--accent); color: var(--on-accent); text-decoratio
   position: relative;
   border-radius: 14px;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 50%, rgba(255, 90, 31, .08), transparent 55%), radial-gradient(var(--line) 1px, transparent 1px) 0 0 / 22px 22px, var(--bg-slab);
+  background: radial-gradient(circle at 50% 50%, rgba(255, 90, 31, .08), transparent 55%), color-mix(in srgb, var(--bg-slab) 70%, transparent);
+  backdrop-filter: blur(6px);
   box-shadow: inset 0 0 0 1px var(--line);
 }
-:root[data-theme="light"] .graph-box { background-color: #F6F7F8; }
+:root[data-theme="light"] .graph-box { background-color: rgba(246, 247, 248, .7); }
 .graph-code { position: absolute; left: 14px; top: 12px; }
 #graph { display: block; width: 100%; height: 560px; font-family: var(--sans); }
 #graph .e { stroke: var(--text-3); fill: none; transition: stroke 140ms ease-out, opacity 140ms ease-out; }
@@ -540,19 +545,25 @@ a.tag:hover { background: var(--accent); color: var(--on-accent); text-decoratio
 #graph.focus .e { opacity: .16; }
 #graph .e.hot, #graph .e.on { stroke: var(--accent); opacity: 1; }
 #graph .n { cursor: pointer; }
-#graph .n circle, #graph .n rect { fill: var(--bg-raised); stroke: var(--text-2); stroke-width: 1.2; }
-#graph .n rect { rx: 6px; }
-#graph .n-person circle { fill: var(--text); stroke: var(--bg-slab); }
-#graph .n-event rect { fill: var(--bg-slab); stroke: var(--text-3); }
-#graph .n-group rect { stroke-dasharray: 2 2; }
-#graph .n.far circle, #graph .n.far rect { opacity: .7; }
+#graph .n .orb { fill: url(#g-orb); stroke: var(--line-strong); stroke-width: .8; }
+#graph .s0 { stop-color: #4A4E55; } #graph .s1 { stop-color: #1A1C20; } #graph .s2 { stop-color: #0B0C0E; }
+:root[data-theme="light"] #graph .s0 { stop-color: #FFFFFF; } :root[data-theme="light"] #graph .s1 { stop-color: #D6DADE; } :root[data-theme="light"] #graph .s2 { stop-color: #969CA2; }
+#graph .k0 { stop-color: #3A3D44; } #graph .k1 { stop-color: #0E0F12; }
+#graph .n .shine { fill: none; stroke: rgba(255, 255, 255, .55); stroke-width: 1.4; stroke-linecap: round; }
+#graph .n .shard { fill: url(#g-shard); stroke: rgba(210, 215, 225, .45); stroke-width: .8; stroke-linejoin: round; }
+#graph .n .vein { stroke: #FF9A5A; stroke-width: 1; opacity: .85; }
+#graph .n .orbit { fill: none; stroke: var(--line-strong); stroke-width: .8; }
+#graph .n .hit { fill: transparent; stroke: none; }
+#graph .n.far .orb, #graph .n.far .shard { opacity: .7; }
+#graph .runner { fill: var(--accent); }
+.graph-core { position: absolute; z-index: 2; pointer-events: none; }
+#graph { position: relative; z-index: 1; }
 #graph .n text { font-size: 12px; text-anchor: middle; fill: var(--text); paint-order: stroke; stroke: var(--bg-slab); stroke-width: 4px; stroke-linejoin: round; }
 :root[data-theme="light"] #graph .n text { stroke: #F6F7F8; }
 #graph .n.far text { fill: var(--text-2); font-size: 11px; }
-#graph .n:hover circle, #graph .n:hover rect, #graph .n:focus circle, #graph .n:focus rect { stroke: var(--accent); stroke-width: 2.2; }
+#graph .n:hover .orb, #graph .n:focus .orb, #graph .n:hover .shard, #graph .n:focus .shard { stroke: var(--accent); stroke-width: 2; }
 #graph .n:focus { outline: none; }
-#graph .n.center circle:not(.halo), #graph .n.center rect { fill: var(--accent); stroke: var(--accent); filter: drop-shadow(0 0 6px rgba(255, 90, 31, .6)); }
-#graph .n.center .halo { fill: none; stroke: var(--accent); stroke-width: 1; opacity: .5; }
+#graph .n.center .halo { fill: none; stroke: var(--accent); stroke-width: 1; opacity: .45; stroke-dasharray: 3 5; }
 #graph .n.center text { font-size: 14px; font-weight: 700; }
 .edge-info { margin: 18px 0 0; padding: 14px 18px; border-radius: var(--radius); background: var(--bg-raised); box-shadow: inset 3px 0 0 var(--accent), inset 0 0 0 1px var(--line); }
 .edge-info > .label { display: block; margin-bottom: 8px; }
@@ -620,7 +631,8 @@ mark { background: rgba(255, 90, 31, .22); color: inherit; padding: 0 2px; borde
   .card-title { font-size: 26px; }
   .band { padding: 22px 18px 20px; }
   .band .card-title { font-size: 30px; max-width: none; }
-  .band-fx::after { display: none; }
+  .band { padding-right: 18px; min-height: 0; }
+  .band-cv { width: 120px; height: 120px; top: auto; bottom: -10px; right: -10px; transform: none; opacity: .9; }
   .band .back { top: 14px; right: 14px; }
   .star { height: auto; overflow: visible; padding-top: 330px; }
   .star-cv { height: 330px; bottom: auto; }
@@ -642,3 +654,8 @@ mark { background: rgba(255, 90, 31, .22); color: inherit; padding: 0 2px; borde
   .xref li { grid-template-columns: 1fr; gap: 2px; }
   #graph { height: 420px; }
 }
+
+/* 选了分类、左边列表展开时，星图让出标题区，只留星图和扇出的条目 */
+body:not(.is-home) .star-hero { display: none; }
+/* 连线淡一点，让中心的源石和玻璃球节点先被看到 */
+#graph .e:not(.hot):not(.on) { stroke-opacity: .45; }
