@@ -189,7 +189,7 @@
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && document.body.classList.contains('side-open')) { setSide(false); $('side-toggle').focus() }
     // 首页：Esc 一层一层退——先收详情栏，再回总览
-    else if (event.key === 'Escape' && homeSel >= 0 && $('star') && !event.target.closest('input, textarea')) { if (noteId && noteFull) { noteFull = false; paintPanel(true) } else if (noteId) closeItem(); else pickSat(-1) }
+    else if (event.key === 'Escape' && homeSel >= 0 && $('star') && !event.target.closest('input, textarea')) { if (g3) closeGraph3d(); else if (noteId && noteFull) { noteFull = false; paintPanel(true) } else if (noteId) closeItem(); else pickSat(-1) }
   })
   $('side').addEventListener('click', (event) => {
     const button = event.target.closest('button')
@@ -504,6 +504,7 @@
       + (note ? `<span>/</span><b>${esc(note)}</b>` : '') + '<kbd>Esc</kbd>'
   }
   function mountStar() {
+    closeGraph3d()
     if (star) star.destroy()
     star = null
     const box = $('star')
@@ -617,7 +618,7 @@
     } else {
       return `<div class="nx-p-scroll"><header class="nx-p-head"><span class="nx-p-cat">条目</span><button class="nx-x" type="button" data-close-note="1" aria-label="关闭详情">×</button></header><p class="nx-p-sub">没有「${esc(id)}」这一条。</p></div>`
     }
-    const graphLink = kind === 'entity' || kind === 'event' ? `<a class="nx-btn ghost" href="${esc(toolHref('graph', id))}">关系图谱 <em>Graph</em></a>` : ''
+    const graphLink = kind === 'entity' || kind === 'event' ? `<button class="nx-btn ghost" type="button" data-graph3d="${esc(id)}">关系图谱 <em>Graph</em></button>` : ''
     return `<p class="nx-p-float">详情概览 <em>Overview</em> · ${esc(node.label)} <em>${esc(node.en)}</em></p>`
       + `<div class="nx-p-scroll" style="--kc:${node.color}">`
       + `<header class="nx-p-head"><span class="nx-p-cat"><i></i>${esc(node.label)}<em>${esc(node.en)}</em></span><button class="nx-x" type="button" data-close-note="1" aria-label="关闭详情（Esc）">×</button></header>`
@@ -626,6 +627,35 @@
       + (tileList.length ? tiles(tileList) : '')
       + body + '</div>'
   }
+  // 关系图谱：在首页舞台上另开一张 3D 星图（中间是这个人，周围是和他有关系的人、势力、事件），Esc 回原来的星图
+  var g3 = null // var：首页第一次渲染可能早于这一行
+  const G3_COLOR = (kind) => kind === 'person' ? NX_COLOR.person : kind === 'event' ? NX_COLOR.event : kind === 'concept' ? NX_COLOR.concept : NX_COLOR.faction
+  function openGraph3d(id) {
+    const box = $('star')
+    if (!box || !window.ArkStar3D || !window.ArkStar3D.mountGraph || !window.ArkStar3D.supported() || !R) return false
+    const ego = R.egoGraph(corpus, id, { depth: 2, types: ['member', 'origin', 'event', 'story', 'mention'], max: window.innerWidth < 680 ? 26 : 44 })
+    if (ego.nodes.length < 2) return false
+    if (g3) g3.api.destroy()
+    let wrap = box.querySelector('.nx-g3')
+    if (!wrap) { wrap = document.createElement('div'); wrap.className = 'nx-g3'; box.appendChild(wrap) }
+    const kinds = [...new Set(ego.nodes.filter((n) => n.id !== id).map((n) => G3_COLOR(n.kind)))]
+    const legend = [['person', '人物'], ['faction', '势力·组织'], ['event', '事件'], ['concept', '概念']].filter(([k]) => kinds.includes(NX_COLOR[k]))
+    wrap.innerHTML = `<div class="nx-g3-stage"></div>`
+      + `<div class="nx-g3-head nx-glass"><button class="nx-btn ghost" type="button" data-g3close="1">← 星图 <em>Esc</em></button><div><p class="nx-g3-kicker">关系图谱 <em>Relation map</em></p><h3>${esc(labelOf(id))}</h3><p class="nx-g3-hint">${ego.nodes.length - 1} 个关联 · 拖动旋转 · 滚轮缩放 · 点星点换中心</p></div></div>`
+      + `<div class="nx-g3-legend nx-glass">${legend.map(([k, l]) => `<span style="--kc:${NX_COLOR[k]}"><i></i>${l}</span>`).join('')}<span class="ln gold"><b></b>所属 / 出身</span><span class="ln"><b></b>同场 / 提及</span></div>`
+    box.classList.add('g3-on')
+    const api = window.ArkStar3D.mountGraph(wrap.querySelector('.nx-g3-stage'), { nodes: ego.nodes, edges: ego.edges, center: id, colorOf: G3_COLOR, onPick: (to) => { if (to !== id) openGraph3d(to) } })
+    g3 = { id, api }
+    return true
+  }
+  function closeGraph3d() {
+    if (!g3) return
+    g3.api.destroy()
+    g3 = null
+    const box = $('star')
+    if (box) { box.classList.remove('g3-on'); box.querySelector('.nx-g3')?.remove() }
+  }
+
   // 详情栏里看完整条目：不跳整页，就在这个小面板里原地换成全文；顶上「← 概览」或 Esc 退回概览
   let noteFull = false
   function fullPanelHtml(id) {
@@ -729,10 +759,13 @@
       const params = new URLSearchParams(a.getAttribute('href').slice(1))
       const to = params.get('id')
       if (!params.get('cat') && !params.get('q') && to && kindOf(to)) { event.preventDefault(); openItem(to, true); return true }
+      if (params.get('cat') === 'graph' && to && openGraph3d(to)) { event.preventDefault(); return true }
       return false
     }
     const b = event.target.closest('button')
     if (!b) return false
+    if (b.dataset.graph3d) { if (!openGraph3d(b.dataset.graph3d)) location.hash = toolHref('graph', b.dataset.graph3d); return true }
+    if (b.dataset.g3close) { closeGraph3d(); return true }
     if (b.dataset.full) { noteFull = true; tab = 'info'; storyShown = 200; paintPanel(true); return true }
     if (b.dataset.overview) { noteFull = false; paintPanel(true); return true }
     if (b.closest('#nx-panel') && b.dataset.tab) { tab = b.dataset.tab; paintPanel(false); return true }
@@ -883,7 +916,7 @@
     box.firstElementChild?.classList.add('enter')
     if (state.cat === 'graph' && !state.q) mountGraph()
     if ($('star')) mountStar()
-    else if (star) { star.destroy(); star = null }
+    else { closeGraph3d(); if (star) { star.destroy(); star = null } }
     mountBadges()
     document.title = kind && kind !== 'canon' ? `${nameOf(id)} · 方舟记忆库` : kind === 'canon' ? '泰拉常识 · 方舟记忆库' : '方舟记忆库'
     if (isTool(state.cat) && !state.q) document.title = `${state.cat === 'graph' ? '关系图谱' : '考据对照'}${id ? ` · ${nameOf(id)}` : ''} · 方舟记忆库`

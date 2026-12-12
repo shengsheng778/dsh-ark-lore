@@ -1224,4 +1224,231 @@ function mount(box, opts) {
   }
 }
 
-window.ArkStar3D = { supported, mount }
+// ---------- 关系图谱：另开一张 3D 星图 ----------
+// 中间一小簇黑源石是当前人物，一圈圈关系人物/势力/事件是发光的星点，关系是连线（所属、出身用香槟金，其余灰白）。
+// 拖动转、滚轮缩放、松手后慢慢自转；点星点 opts.onPick(id)。标签是 DOM，每帧按投影摆。
+function mountGraph(box, opts) {
+  const { nodes, edges, center, colorOf = () => '#e2e5e8' } = opts
+  const W0 = () => Math.max(1, box.clientWidth)
+  const H0 = () => Math.max(1, box.clientHeight)
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+  renderer.setSize(W0(), H0(), false)
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.outputColorSpace = THREE.SRGBColorSpace
+  renderer.domElement.className = 'nx-g3-cv'
+  box.appendChild(renderer.domElement)
+  const tagBox = document.createElement('div')
+  tagBox.className = 'nx-g3-tags'
+  box.appendChild(tagBox)
+
+  const scene = new THREE.Scene()
+  scene.background = new THREE.Color(BG)
+  scene.environment = makeEnv(renderer)
+  const camera = new THREE.PerspectiveCamera(36, W0() / H0(), 0.1, 200)
+  let dist = 17
+  camera.position.set(0, 0, dist)
+  scene.add(new THREE.AmbientLight('#ffffff', 0.35))
+  const key = new THREE.PointLight('#FF7A3A', 30, 12, 2)
+  scene.add(key)
+
+  const rig = new THREE.Group()
+  rig.rotation.order = 'YXZ'
+  scene.add(rig)
+  const rnd = rng(7)
+  const core = cluster(rnd, { count: 9, size: 0.55, glow: 3 })
+  rig.add(core)
+  const ember = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture([255, 120, 50], 5), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55 }))
+  ember.scale.setScalar(3.4)
+  rig.add(ember)
+
+  // 布局：按层放在几层球壳上（斐波那契球面 + 一点抖动），第一层近、第二层远
+  const byLayer = new Map()
+  for (const n of nodes) if (n.id !== center) { const l = n.layer || 1; if (!byLayer.has(l)) byLayer.set(l, []); byLayer.get(l).push(n) }
+  const pos = new Map([[center, new THREE.Vector3()]])
+  for (const [l, list] of byLayer) {
+    const R0 = l === 1 ? 3.4 : 6
+    list.forEach((n, i) => {
+      const y = 1 - (2 * (i + 0.5)) / list.length
+      const r = Math.sqrt(1 - y * y)
+      const th = i * 2.39996 + l
+      const k = R0 * (0.82 + rnd() * 0.36)
+      pos.set(n.id, new THREE.Vector3(Math.cos(th) * r * k, y * k * 0.78, Math.sin(th) * r * k))
+    })
+  }
+  const glowTex = glowTexture([255, 255, 255], 5)
+  const stars = []
+  for (const n of nodes) {
+    if (n.id === center) continue
+    const c = new THREE.Color(colorOf(n.kind))
+    const big = n.layer === 1 ? 1 : 0.7
+    const g = new THREE.Group()
+    g.position.copy(pos.get(n.id))
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.16 * big, 0), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.4, roughness: 0.3, metalness: 0.1, flatShading: true }))
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.5 }))
+    halo.scale.setScalar(1.3 * big)
+    g.add(gem, halo)
+    rig.add(g)
+    const tag = document.createElement('span')
+    tag.textContent = n.label
+    tag.style.setProperty('--kc', colorOf(n.kind))
+    if (n.layer === 1) tag.className = 'near'
+    tagBox.appendChild(tag)
+    stars.push({ n, g, gem, halo, tag, spin: rnd() * 6 })
+  }
+  const cTag = document.createElement('span')
+  cTag.className = 'center'
+  cTag.textContent = (nodes.find((n) => n.id === center) || {}).label || ''
+  tagBox.appendChild(cTag)
+
+  // 连线：一条边两个顶点，颜色写进顶点色
+  const lp = []
+  const lc = []
+  const GOLD = new THREE.Color('#ecc98f')
+  const GRAY = new THREE.Color('#9aa3b0')
+  for (const e of edges) {
+    const a = pos.get(e.a)
+    const b = pos.get(e.b)
+    if (!a || !b) continue
+    const gold = e.type === 'member' || e.type === 'origin'
+    const touch = e.a === center || e.b === center
+    const col = (gold ? GOLD : GRAY).clone().multiplyScalar(touch ? 0.9 : 0.4)
+    lp.push(a.x, a.y, a.z, b.x, b.y, b.z)
+    lc.push(col.r, col.g, col.b, col.r, col.g, col.b)
+  }
+  const lg = new THREE.BufferGeometry()
+  lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3))
+  lg.setAttribute('color', new THREE.Float32BufferAttribute(lc, 3))
+  const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }))
+  rig.add(lines)
+  // 远处的尘点
+  const dp = []
+  for (let i = 0; i < 260; i++) { const v = new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize().multiplyScalar(5 + rnd() * 9); dp.push(v.x, v.y, v.z) }
+  const dg = new THREE.BufferGeometry()
+  dg.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3))
+  const dust = new THREE.Points(dg, new THREE.PointsMaterial({ size: 0.05, color: '#cfd3d8', transparent: true, opacity: 0.5, depthWrite: false }))
+  rig.add(dust)
+
+  const composer = new EffectComposer(renderer)
+  composer.addPass(new RenderPass(scene, camera))
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.5, 0.85)
+  composer.addPass(bloom)
+  composer.addPass(new OutputPass())
+  const resize = () => {
+    renderer.setSize(W0(), H0(), false)
+    composer.setSize(W0(), H0())
+    camera.aspect = W0() / H0()
+    camera.updateProjectionMatrix()
+  }
+  resize()
+  const ro = window.ResizeObserver ? new ResizeObserver(resize) : null
+  if (ro) ro.observe(box)
+
+  // 交互
+  const view = { yaw: 0.4, pitch: -0.18, zoom: 1, idle: 0 }
+  let drag = null
+  let hover = -1
+  const cv = renderer.domElement
+  const onDown = (ev) => { drag = { x: ev.clientX, y: ev.clientY, yaw: view.yaw, pitch: view.pitch, moved: 0 }; cv.setPointerCapture?.(ev.pointerId); box.classList.add('dragging') }
+  const onMove = (ev) => {
+    const r = box.getBoundingClientRect()
+    if (drag) {
+      const dx = ev.clientX - drag.x
+      const dy = ev.clientY - drag.y
+      drag.moved = Math.max(drag.moved, Math.hypot(dx, dy))
+      view.yaw = drag.yaw + dx * 0.006
+      view.pitch = clamp(drag.pitch + dy * 0.005, -1.2, 1.2)
+      view.idle = 0
+    }
+    hover = pickAt(ev.clientX - r.left, ev.clientY - r.top)
+    cv.style.cursor = hover >= 0 ? 'pointer' : drag ? 'grabbing' : 'grab'
+  }
+  const onUp = (ev) => {
+    if (drag && drag.moved < 5) {
+      const r = box.getBoundingClientRect()
+      const i = pickAt(ev.clientX - r.left, ev.clientY - r.top)
+      if (i >= 0 && opts.onPick) opts.onPick(stars[i].n.id)
+    }
+    drag = null
+    box.classList.remove('dragging')
+  }
+  const onWheel = (ev) => { ev.preventDefault(); view.zoom = clamp(view.zoom * Math.exp(-ev.deltaY * 0.0012), 0.6, 2.2); view.idle = 0 }
+  cv.addEventListener('pointerdown', onDown)
+  window.addEventListener('pointermove', onMove)
+  window.addEventListener('pointerup', onUp)
+  cv.addEventListener('wheel', onWheel, { passive: false })
+  const scr = []
+  function pickAt(x, y) {
+    let best = -1
+    let bd = 22 * 22
+    scr.forEach((p, i) => { if (!p) return; const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd && p.z < 1) { bd = d; best = i } })
+    return best
+  }
+
+  const tmp = new THREE.Vector3()
+  let last = clock()
+  let zoomNow = 1
+  let raf = 0
+  let alive = true
+  const t0 = clock()
+  function frame() {
+    if (!alive) return
+    const now = clock()
+    const dt = Math.min(0.05, (now - last) / 1000)
+    last = now
+    const t = (now - t0) / 1000
+    view.idle += dt
+    if (!drag && view.idle > 2.5 && !reduced()) view.yaw += dt * 0.08
+    zoomNow += (view.zoom - zoomNow) * Math.min(1, dt * 8)
+    const intro = clamp(t / 1.4, 0, 1)
+    const ease = 1 - (1 - intro) ** 3
+    rig.rotation.set(view.pitch, view.yaw, 0)
+    rig.scale.setScalar(0.4 + 0.6 * ease)
+    camera.position.set(0, 0, dist / zoomNow)
+    core.rotation.y = t * 0.15
+    rig.updateMatrixWorld(true)
+    const W = W0()
+    const H = H0()
+    stars.forEach((s, i) => {
+      s.gem.rotation.y = t * 0.8 + s.spin
+      const on = i === hover
+      s.halo.material.opacity = (on ? 0.9 : 0.3) * ease
+      s.g.getWorldPosition(tmp)
+      const depth = tmp.z
+      tmp.project(camera)
+      const x = (tmp.x * 0.5 + 0.5) * W
+      const y = (-tmp.y * 0.5 + 0.5) * H
+      scr[i] = { x, y, z: tmp.z }
+      const near = clamp((depth + 6) / 12, 0, 1)
+      s.tag.style.transform = `translate3d(${(x + 10).toFixed(1)}px,${(y - 7).toFixed(1)}px,0)`
+      s.tag.style.opacity = String((on ? 1 : (s.n.layer === 1 ? 0.35 + 0.6 * near : 0.12 + 0.5 * near)) * ease)
+      s.tag.classList.toggle('on', on)
+    })
+    tmp.set(0, 0, 0).applyMatrix4(rig.matrixWorld).project(camera)
+    cTag.style.transform = `translate3d(${((tmp.x * 0.5 + 0.5) * W).toFixed(1)}px,${((-tmp.y * 0.5 + 0.5) * H + 42).toFixed(1)}px,0) translateX(-50%)`
+    cTag.style.opacity = String(ease)
+    composer.render()
+    if (!MANUAL) raf = requestAnimationFrame(frame)
+  }
+  frame()
+  if (MANUAL) {
+    const prev = window.__arkStep
+    window.__arkStep = (ms) => { if (prev) prev(ms); frame() }
+  }
+  return {
+    destroy() {
+      alive = false
+      cancelAnimationFrame(raf)
+      if (ro) ro.disconnect()
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((m) => { if (m.map) m.map.dispose(); m.dispose() }) })
+      composer.dispose?.()
+      renderer.dispose()
+      cv.remove()
+      tagBox.remove()
+    },
+  }
+}
+
+window.ArkStar3D = { supported, mount, mountGraph }
