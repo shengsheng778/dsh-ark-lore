@@ -1224,11 +1224,14 @@ function mount(box, opts) {
   }
 }
 
-// ---------- 关系图谱：另开一张 3D 星图 ----------
-// 中间一小簇黑源石是当前人物，一圈圈关系人物/势力/事件是发光的星点，关系是连线（所属、出身用香槟金，其余灰白）。
-// 拖动转、滚轮缩放、松手后慢慢自转；点星点 opts.onPick(id)。标签是 DOM，每帧按投影摆。
+// ---------- 关系图谱：3D 关系网 ----------
+// 中心人物最大，一圈最多 8 个直接关系，每个直接关系再往外伸一两条二级关系（细蓝线）。
+// 有头像时节点是圆形头像（DOM：细金边、微微发光）；没头像（没网、加载失败或超时）就用发光的源石星点，中心是一小簇黑源石。关系名沿连线写。
+// 点某个人：不重开，所有节点从当前位置平滑挪到新布局，被点的人移到中心再展开它的关系；旧中心留在分支上或淡出。
+// opts.getEgo(id) → { center:{id,label,kind}, first:[{id,label,kind,rel}], second:[{id,label,kind,parent,rel}] }
+// opts.avatarOf(node) → 图片地址或空；只在关系网打开时按需请求，6 秒没加载好就当没有。opts.onPick(id) 由外面决定要不要 focus。
 function mountGraph(box, opts) {
-  const { nodes, edges, center, colorOf = () => '#e2e5e8' } = opts
+  const { getEgo, colorOf = () => '#e2e5e8', avatarOf = () => '' } = opts
   const W0 = () => Math.max(1, box.clientWidth)
   const H0 = () => Math.max(1, box.clientHeight)
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
@@ -1238,204 +1241,256 @@ function mountGraph(box, opts) {
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.domElement.className = 'nx-g3-cv'
   box.appendChild(renderer.domElement)
-  const tagBox = document.createElement('div')
-  tagBox.className = 'nx-g3-tags'
-  box.appendChild(tagBox)
+  const layer = document.createElement('div')
+  layer.className = 'nx-g3-tags'
+  box.appendChild(layer)
 
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(BG)
-  scene.environment = makeEnv(renderer)
   const camera = new THREE.PerspectiveCamera(36, W0() / H0(), 0.1, 200)
-  let dist = 17
-  camera.position.set(0, 0, dist)
-  scene.add(new THREE.AmbientLight('#ffffff', 0.35))
-  const key = new THREE.PointLight('#FF7A3A', 30, 12, 2)
-  scene.add(key)
-
   const rig = new THREE.Group()
   rig.rotation.order = 'YXZ'
   scene.add(rig)
   const rnd = rng(7)
-  const core = cluster(rnd, { count: 9, size: 0.55, glow: 3 })
-  rig.add(core)
-  const ember = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture([255, 120, 50], 5), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55 }))
-  ember.scale.setScalar(3.4)
-  rig.add(ember)
-
-  // 布局：按层放在几层球壳上（斐波那契球面 + 一点抖动），第一层近、第二层远
-  const byLayer = new Map()
-  for (const n of nodes) if (n.id !== center) { const l = n.layer || 1; if (!byLayer.has(l)) byLayer.set(l, []); byLayer.get(l).push(n) }
-  const pos = new Map([[center, new THREE.Vector3()]])
-  for (const [l, list] of byLayer) {
-    const R0 = l === 1 ? 3.4 : 6
-    list.forEach((n, i) => {
-      const y = 1 - (2 * (i + 0.5)) / list.length
-      const r = Math.sqrt(1 - y * y)
-      const th = i * 2.39996 + l
-      const k = R0 * (0.82 + rnd() * 0.36)
-      pos.set(n.id, new THREE.Vector3(Math.cos(th) * r * k, y * k * 0.78, Math.sin(th) * r * k))
-    })
-  }
-  const glowTex = glowTexture([255, 255, 255], 5)
-  const stars = []
-  for (const n of nodes) {
-    if (n.id === center) continue
-    const c = new THREE.Color(colorOf(n.kind))
-    const big = n.layer === 1 ? 1 : 0.7
-    const g = new THREE.Group()
-    g.position.copy(pos.get(n.id))
-    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.16 * big, 0), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.4, roughness: 0.3, metalness: 0.1, flatShading: true }))
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.5 }))
-    halo.scale.setScalar(1.3 * big)
-    g.add(gem, halo)
-    rig.add(g)
-    const tag = document.createElement('span')
-    tag.textContent = n.label
-    tag.style.setProperty('--kc', colorOf(n.kind))
-    if (n.layer === 1) tag.className = 'near'
-    tagBox.appendChild(tag)
-    stars.push({ n, g, gem, halo, tag, spin: rnd() * 6 })
-  }
-  const cTag = document.createElement('span')
-  cTag.className = 'center'
-  cTag.textContent = (nodes.find((n) => n.id === center) || {}).label || ''
-  tagBox.appendChild(cTag)
-
-  // 连线：一条边两个顶点，颜色写进顶点色
-  const lp = []
-  const lc = []
-  const GOLD = new THREE.Color('#ecc98f')
-  const GRAY = new THREE.Color('#9aa3b0')
-  for (const e of edges) {
-    const a = pos.get(e.a)
-    const b = pos.get(e.b)
-    if (!a || !b) continue
-    const gold = e.type === 'member' || e.type === 'origin'
-    const touch = e.a === center || e.b === center
-    const col = (gold ? GOLD : GRAY).clone().multiplyScalar(touch ? 0.9 : 0.4)
-    lp.push(a.x, a.y, a.z, b.x, b.y, b.z)
-    lc.push(col.r, col.g, col.b, col.r, col.g, col.b)
-  }
-  const lg = new THREE.BufferGeometry()
-  lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3))
-  lg.setAttribute('color', new THREE.Float32BufferAttribute(lc, 3))
-  const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }))
-  rig.add(lines)
-  // 远处的尘点
+  // 背景尘点 + 中心一团暖光
   const dp = []
-  for (let i = 0; i < 260; i++) { const v = new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize().multiplyScalar(5 + rnd() * 9); dp.push(v.x, v.y, v.z) }
+  for (let i = 0; i < 320; i++) { const v = new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize().multiplyScalar(6 + rnd() * 10); dp.push(v.x, v.y, v.z) }
   const dg = new THREE.BufferGeometry()
   dg.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3))
-  const dust = new THREE.Points(dg, new THREE.PointsMaterial({ size: 0.05, color: '#cfd3d8', transparent: true, opacity: 0.5, depthWrite: false }))
-  rig.add(dust)
+  rig.add(new THREE.Points(dg, new THREE.PointsMaterial({ size: 0.05, color: '#cfd3d8', transparent: true, opacity: 0.45, depthWrite: false })))
+  const ember = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture([255, 190, 120], 5), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.35 }))
+  ember.scale.setScalar(4.5)
+  scene.add(ember)
+  const core = cluster(rnd, { count: 9, size: 0.55, glow: 3 })
+  rig.add(core)
+  const keyLight = new THREE.PointLight('#FF7A3A', 30, 12, 2)
+  rig.add(keyLight)
+  scene.add(new THREE.AmbientLight('#ffffff', 0.35))
+  scene.environment = makeEnv(renderer)
+  const glowTex = glowTexture([255, 255, 255], 5)
+
+  // 连线：一条动态 LineSegments，每帧按节点当前位置重写
+  const MAXE = 64
+  const lpos = new Float32Array(MAXE * 6)
+  const lcol = new Float32Array(MAXE * 6)
+  const lg = new THREE.BufferGeometry()
+  lg.setAttribute('position', new THREE.BufferAttribute(lpos, 3))
+  lg.setAttribute('color', new THREE.BufferAttribute(lcol, 3))
+  rig.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })))
+  const GOLD = new THREE.Color('#ecc98f')
+  const BLUE = new THREE.Color('#6f9fd8')
 
   const composer = new EffectComposer(renderer)
   composer.addPass(new RenderPass(scene, camera))
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.5, 0.85)
-  composer.addPass(bloom)
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.4, 0.8))
   composer.addPass(new OutputPass())
-  const resize = () => {
-    renderer.setSize(W0(), H0(), false)
-    composer.setSize(W0(), H0())
-    camera.aspect = W0() / H0()
-    camera.updateProjectionMatrix()
-  }
+  const resize = () => { renderer.setSize(W0(), H0(), false); composer.setSize(W0(), H0()); camera.aspect = W0() / H0(); camera.updateProjectionMatrix() }
   resize()
   const ro = window.ResizeObserver ? new ResizeObserver(resize) : null
   if (ro) ro.observe(box)
 
-  // 交互
-  const view = { yaw: 0.4, pitch: -0.18, zoom: 1, idle: 0 }
+  // 节点：id → { el, p(当前), t(目标), o, to, role }
+  const nodes = new Map()
+  let edges = []
+  let centerId = ''
+  function nodeFor(n) {
+    let m = nodes.get(n.id)
+    if (!m) {
+      const el = document.createElement('button')
+      el.type = 'button'
+      el.className = 'nx-av'
+      el.dataset.g3node = n.id
+      el.style.setProperty('--kc', colorOf(n.kind))
+      el.innerHTML = '<span class="ring"></span><em></em>'
+      el.querySelector('em').textContent = n.label
+      layer.appendChild(el)
+      // 没头像时的样子：发光的源石星点
+      const c = new THREE.Color(colorOf(n.kind))
+      const g = new THREE.Group()
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.4, roughness: 0.3, metalness: 0.1, flatShading: true, transparent: true }))
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.3 }))
+      halo.scale.setScalar(1.3)
+      g.add(gem, halo)
+      rig.add(g)
+      m = { id: n.id, el, g, gem, halo, img: false, p: new THREE.Vector3(), t: new THREE.Vector3(), o: 0, to: 0, role: '', spin: rnd() * 6 }
+      const url = avatarOf(n)
+      if (url) {
+        const img = new Image()
+        img.alt = ''
+        img.referrerPolicy = 'no-referrer'
+        const give = setTimeout(() => { img.src = '' }, 6000)
+        img.onload = () => { clearTimeout(give); if (!img.naturalWidth) return; el.querySelector('.ring').appendChild(img); el.classList.add('has-img'); m.img = true }
+        img.onerror = () => clearTimeout(give)
+        img.src = url
+      }
+      nodes.set(n.id, m)
+    }
+    return m
+  }
+  const edgeTags = []
+  function focus(id) {
+    const ego = getEgo(id)
+    if (!ego) return false
+    centerId = id
+    for (const m of nodes.values()) { m.to = 0; m.role = '' }
+    const c = nodeFor(ego.center)
+    // 镜头移过去：坐标整体平移到以新中心为原点，再用 shift 把画面先留在原处，之后 shift 归零，看起来就是镜头滑到它身上
+    const off = c.p.clone()
+    for (const m of nodes.values()) m.p.sub(off)
+    view.shift.copy(off).negate()
+    c.t.set(0, 0, 0); c.to = 1; c.role = 'center'
+    // 新中心原来在哪，新布局就整体从那个方向「长」出来：还不在图上的节点从中心位置起步
+    const fresh = (m) => { if (m.o < 0.02) m.p.copy(c.p) }
+    const ring = ego.first.slice(0, 8)
+    const R1 = 3.3
+    const dirs = new Map()
+    ring.forEach((n, i) => {
+      const a = (i / ring.length) * Math.PI * 2 + 0.35
+      const y = Math.sin(i * 2.3) * 0.9
+      const d = new THREE.Vector3(Math.cos(a), y / R1, Math.sin(a) * 0.85).normalize()
+      const m = nodeFor(n)
+      fresh(m)
+      m.t.copy(d).multiplyScalar(R1); m.to = 1; m.role = 'first'
+      dirs.set(n.id, d)
+    })
+    const second = ego.second.filter((n) => dirs.has(n.parent) && !dirs.has(n.id) && n.id !== id)
+    const per = new Map()
+    for (const n of second) {
+      const k = per.get(n.parent) || 0
+      if (k >= 2) continue
+      per.set(n.parent, k + 1)
+      const d = dirs.get(n.parent)
+      const side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize().multiplyScalar(k ? -1 : 1)
+      const m = nodeFor(n)
+      fresh(m)
+      m.t.copy(d).multiplyScalar(R1 + 2.1).addScaledVector(side, 1.1).add(new THREE.Vector3(0, k ? -0.5 : 0.5, 0)); m.to = 1; m.role = 'second'
+    }
+    edges = [
+      ...ring.map((n) => ({ a: id, b: n.id, rel: n.rel, lvl: 1 })),
+      ...second.filter((n) => nodes.get(n.id) && nodes.get(n.id).role === 'second').map((n) => ({ a: n.parent, b: n.id, rel: n.rel, lvl: 2 })),
+    ].slice(0, MAXE)
+    // 关系名标签
+    edgeTags.forEach((t) => t.remove())
+    edgeTags.length = 0
+    for (const e of edges) {
+      const t = document.createElement('span')
+      t.className = `nx-rel l${e.lvl}`
+      t.textContent = e.rel
+      layer.insertBefore(t, layer.firstChild)
+      edgeTags.push(t)
+    }
+    view.idle = 0
+    return true
+  }
+
+  const view = { yaw: 0.35, pitch: -0.32, zoom: 1, idle: 0, shift: new THREE.Vector3() }
   let drag = null
-  let hover = -1
   const cv = renderer.domElement
-  const onDown = (ev) => { drag = { x: ev.clientX, y: ev.clientY, yaw: view.yaw, pitch: view.pitch, moved: 0 }; cv.setPointerCapture?.(ev.pointerId); box.classList.add('dragging') }
+  const onDown = (ev) => { drag = { x: ev.clientX, y: ev.clientY, yaw: view.yaw, pitch: view.pitch }; box.classList.add('dragging') }
   const onMove = (ev) => {
-    const r = box.getBoundingClientRect()
-    if (drag) {
-      const dx = ev.clientX - drag.x
-      const dy = ev.clientY - drag.y
-      drag.moved = Math.max(drag.moved, Math.hypot(dx, dy))
-      view.yaw = drag.yaw + dx * 0.006
-      view.pitch = clamp(drag.pitch + dy * 0.005, -1.2, 1.2)
-      view.idle = 0
-    }
-    hover = pickAt(ev.clientX - r.left, ev.clientY - r.top)
-    cv.style.cursor = hover >= 0 ? 'pointer' : drag ? 'grabbing' : 'grab'
+    if (!drag) return
+    view.yaw = drag.yaw + (ev.clientX - drag.x) * 0.006
+    view.pitch = clamp(drag.pitch + (ev.clientY - drag.y) * 0.005, -1.2, 1.2)
+    view.idle = 0
   }
-  const onUp = (ev) => {
-    if (drag && drag.moved < 5) {
-      const r = box.getBoundingClientRect()
-      const i = pickAt(ev.clientX - r.left, ev.clientY - r.top)
-      if (i >= 0 && opts.onPick) opts.onPick(stars[i].n.id)
-    }
-    drag = null
-    box.classList.remove('dragging')
-  }
+  const onUp = () => { drag = null; box.classList.remove('dragging') }
   const onWheel = (ev) => { ev.preventDefault(); view.zoom = clamp(view.zoom * Math.exp(-ev.deltaY * 0.0012), 0.6, 2.2); view.idle = 0 }
+  const onClick = (ev) => { const b = ev.target.closest('[data-g3node]'); if (b && opts.onPick) opts.onPick(b.dataset.g3node) }
   cv.addEventListener('pointerdown', onDown)
   window.addEventListener('pointermove', onMove)
   window.addEventListener('pointerup', onUp)
   cv.addEventListener('wheel', onWheel, { passive: false })
-  const scr = []
-  function pickAt(x, y) {
-    let best = -1
-    let bd = 22 * 22
-    scr.forEach((p, i) => { if (!p) return; const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd && p.z < 1) { bd = d; best = i } })
-    return best
-  }
+  layer.addEventListener('click', onClick)
 
   const tmp = new THREE.Vector3()
+  const tmp2 = new THREE.Vector3()
   let last = clock()
   let zoomNow = 1
   let raf = 0
   let alive = true
-  const t0 = clock()
+  const scr = new Map()
+  const project = (v) => { tmp.copy(v).applyMatrix4(rig.matrixWorld); const depth = tmp.z; tmp.project(camera); return { x: (tmp.x * 0.5 + 0.5) * W0(), y: (-tmp.y * 0.5 + 0.5) * H0(), depth } }
   function frame() {
     if (!alive) return
     const now = clock()
     const dt = Math.min(0.05, (now - last) / 1000)
     last = now
-    const t = (now - t0) / 1000
     view.idle += dt
-    if (!drag && view.idle > 2.5 && !reduced()) view.yaw += dt * 0.08
+    if (!drag && view.idle > 3 && !reduced()) view.yaw += dt * 0.06
     zoomNow += (view.zoom - zoomNow) * Math.min(1, dt * 8)
-    const intro = clamp(t / 1.4, 0, 1)
-    const ease = 1 - (1 - intro) ** 3
+    const k = 1 - Math.exp(-dt * 3.2)
+    view.shift.multiplyScalar(1 - k)
     rig.rotation.set(view.pitch, view.yaw, 0)
-    rig.scale.setScalar(0.4 + 0.6 * ease)
-    camera.position.set(0, 0, dist / zoomNow)
-    core.rotation.y = t * 0.15
+    rig.position.set(0, 0, 0)
+    camera.position.set(0, 0, 17 / zoomNow)
     rig.updateMatrixWorld(true)
-    const W = W0()
-    const H = H0()
-    stars.forEach((s, i) => {
-      s.gem.rotation.y = t * 0.8 + s.spin
-      const on = i === hover
-      s.halo.material.opacity = (on ? 0.9 : 0.3) * ease
-      s.g.getWorldPosition(tmp)
-      const depth = tmp.z
-      tmp.project(camera)
-      const x = (tmp.x * 0.5 + 0.5) * W
-      const y = (-tmp.y * 0.5 + 0.5) * H
-      scr[i] = { x, y, z: tmp.z }
-      const near = clamp((depth + 6) / 12, 0, 1)
-      s.tag.style.transform = `translate3d(${(x + 10).toFixed(1)}px,${(y - 7).toFixed(1)}px,0)`
-      s.tag.style.opacity = String((on ? 1 : (s.n.layer === 1 ? 0.35 + 0.6 * near : 0.12 + 0.5 * near)) * ease)
-      s.tag.classList.toggle('on', on)
+    for (const m of [...nodes.values()]) {
+      m.p.lerp(m.t, k)
+      m.o += (m.to - m.o) * Math.min(1, dt * 4)
+      if (m.to === 0 && m.o < 0.01) { m.el.remove(); rig.remove(m.g); m.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose() }); nodes.delete(m.id); continue }
+      const sp = project(tmp2.copy(m.p).sub(view.shift))
+      scr.set(m.id, sp)
+      const near = clamp((sp.depth + 8) / 14, 0.35, 1)
+      const size = (m.role === 'center' ? 86 : m.role === 'first' ? 54 : 38) * zoomNow * (0.75 + 0.35 * near) * (m.img ? 1 : 0.55)
+      m.el.style.transform = `translate3d(${(sp.x - size / 2).toFixed(1)}px,${(sp.y - size / 2).toFixed(1)}px,0)`
+      m.el.style.setProperty('--s', `${size.toFixed(1)}px`)
+      m.el.style.opacity = String(m.o * (m.role === 'second' ? 0.55 + 0.45 * near : 0.6 + 0.4 * near))
+      m.el.style.zIndex = String(Math.round(near * 100) + (m.role === 'center' ? 200 : 0))
+      m.el.classList.toggle('center', m.role === 'center')
+      const gs = m.role === 'center' ? 0 : m.role === 'first' ? 1 : 0.7
+      m.g.position.copy(m.p).sub(view.shift)
+      m.g.visible = !m.img && gs > 0 && m.o > 0.02
+      m.g.scale.setScalar(Math.max(0.001, gs))
+      m.gem.rotation.y = now / 1000 * 0.8 + m.spin
+      m.gem.material.opacity = m.o
+      m.halo.material.opacity = 0.3 * m.o
+      m.el.style.pointerEvents = m.to ? '' : 'none'
+    }
+    const cm = nodes.get(centerId)
+    core.visible = Boolean(cm && !cm.img)
+    if (cm) { core.position.copy(cm.p).sub(view.shift); keyLight.position.copy(core.position); core.rotation.y = now / 1000 * 0.15 }
+        // 连线和沿线的关系名
+    let n = 0
+    edges.forEach((e, i) => {
+      const A = nodes.get(e.a)
+      const B = nodes.get(e.b)
+      const tag = edgeTags[i]
+      if (!A || !B) { if (tag) tag.style.opacity = '0'; return }
+      const o = Math.min(A.o, B.o)
+      const col = (e.lvl === 1 ? GOLD : BLUE).clone().multiplyScalar((e.lvl === 1 ? 0.75 : 0.5) * o)
+      tmp.copy(A.p).sub(view.shift); tmp2.copy(B.p).sub(view.shift)
+      lpos.set([tmp.x, tmp.y, tmp.z, tmp2.x, tmp2.y, tmp2.z], n * 6)
+      lcol.set([col.r, col.g, col.b, col.r, col.g, col.b], n * 6)
+      n++
+      if (tag) {
+        const sa = scr.get(e.a)
+        const sb = scr.get(e.b)
+        if (!sa || !sb) return
+        let ang = Math.atan2(sb.y - sa.y, sb.x - sa.x)
+        if (ang > Math.PI / 2) ang -= Math.PI
+        if (ang < -Math.PI / 2) ang += Math.PI
+        const mx = sa.x + (sb.x - sa.x) * (e.lvl === 1 ? 0.55 : 0.5)
+        const my = sa.y + (sb.y - sa.y) * (e.lvl === 1 ? 0.55 : 0.5)
+        tag.style.transform = `translate3d(${mx.toFixed(1)}px,${my.toFixed(1)}px,0) translate(-50%,-50%) rotate(${ang.toFixed(3)}rad) translateY(-8px)`
+        tag.style.opacity = String(o * (e.lvl === 1 ? 0.95 : 0.6))
+      }
     })
-    tmp.set(0, 0, 0).applyMatrix4(rig.matrixWorld).project(camera)
-    cTag.style.transform = `translate3d(${((tmp.x * 0.5 + 0.5) * W).toFixed(1)}px,${((-tmp.y * 0.5 + 0.5) * H + 42).toFixed(1)}px,0) translateX(-50%)`
-    cTag.style.opacity = String(ease)
+    for (let i = n * 6; i < MAXE * 6; i++) { lpos[i] = 0; lcol[i] = 0 }
+    lg.attributes.position.needsUpdate = true
+    lg.attributes.color.needsUpdate = true
+    lg.setDrawRange(0, n * 2)
     composer.render()
     if (!MANUAL) raf = requestAnimationFrame(frame)
   }
+  focus(opts.center)
   frame()
   if (MANUAL) {
     const prev = window.__arkStep
     window.__arkStep = (ms) => { if (prev) prev(ms); frame() }
   }
   return {
+    focus,
+    center: () => centerId,
     destroy() {
       alive = false
       cancelAnimationFrame(raf)
@@ -1443,10 +1498,9 @@ function mountGraph(box, opts) {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
       scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((m) => { if (m.map) m.map.dispose(); m.dispose() }) })
-      composer.dispose?.()
       renderer.dispose()
       cv.remove()
-      tagBox.remove()
+      layer.remove()
     },
   }
 }

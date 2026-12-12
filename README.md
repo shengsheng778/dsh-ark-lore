@@ -73,7 +73,7 @@ dsh-ark-lore/
 
 ## 装到 DSH
 
-要求：DSH 0.2.x，Node 20 以上。DSH 插件部分不需要装 npm 依赖（MCP 入口才用到官方 MCP SDK）。本地查询不用联网；`ark_web` 要连 prts.wiki 和 fastly.jsdelivr.net（连不上会换 raw.githubusercontent.com）。
+要求：DSH 0.2.x，Node 20 以上。DSH 插件部分不需要装 npm 依赖（MCP 入口才用到官方 MCP SDK）。本地查询不用联网；`ark_web` 要连 prts.wiki 和 fastly.jsdelivr.net（连不上会换 raw.githubusercontent.com）。网页首页和其他视图不发任何外部请求；只有打开「关系网」时，会按需向 prts.wiki 请求干员头像图片（不打包进仓库），没网、取不到或 6 秒没加载好，节点就照旧画成发光源石。
 
 `dsh-ark-lore-1.1.1.tgz` 用 `npm pack` 在插件目录里打出来；别人拿 zip 的话，解压后按「本地目录」装。
 

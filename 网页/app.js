@@ -189,7 +189,7 @@
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && document.body.classList.contains('side-open')) { setSide(false); $('side-toggle').focus() }
     // 首页：Esc 一层一层退——先收详情栏，再回总览
-    else if (event.key === 'Escape' && homeSel >= 0 && $('star') && !event.target.closest('input, textarea')) { if (g3) closeGraph3d(); else if (noteId && noteFull) { noteFull = false; paintPanel(true) } else if (noteId) closeItem(); else if (inStory() && storyPath.length) storyUp(); else pickSat(-1) }
+    else if (event.key === 'Escape' && homeSel >= 0 && $('star') && !event.target.closest('input, textarea')) { if (g3 && noteId && noteFull) { noteFull = false; paintPanel(true) } else if (g3 && noteId) closeItem(); else if (g3) backGraph3d(); else if (noteId && noteFull) { noteFull = false; paintPanel(true) } else if (noteId) closeItem(); else if (inStory() && storyPath.length) storyUp(); else pickSat(-1) }
   })
   $('side').addEventListener('click', (event) => {
     const button = event.target.closest('button')
@@ -717,23 +717,80 @@
   // 关系图谱：在首页舞台上另开一张 3D 星图（中间是这个人，周围是和他有关系的人、势力、事件），Esc 回原来的星图
   var g3 = null // var：首页第一次渲染可能早于这一行
   const G3_COLOR = (kind) => kind === 'person' ? NX_COLOR.person : kind === 'event' ? NX_COLOR.event : kind === 'concept' ? NX_COLOR.concept : NX_COLOR.faction
+  // 关系网的干员头像：打开关系网时按需从 PRTS 取（只请求这一种图片，不打包进仓库）；没网、取不到或超时，节点就照旧画成发光源石。
+  // 本机想换图可以在页面加载前设 window.ARK_AVATARS = { 条目id: '图片地址' }
+  const PRTS_AVATAR = (name) => `https://prts.wiki/index.php?title=Special:Redirect/file/${encodeURIComponent(`头像_${name}.png`)}`
+  const avatarOf = (n) => {
+    const m = window.ARK_AVATARS
+    if (m && typeof m === 'object' && typeof m[n.id] === 'string') return m[n.id]
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return ''
+    const e = corpus.byId.get(n.id)
+    const op = e && e.type === 'person' && (/^op\.char_/.test(n.id) || (typeof corpus._isOperator === 'function' && corpus._isOperator(e)))
+    return op && n.label ? PRTS_AVATAR(n.label) : ''
+  }
+  const G3_TYPES = ['member', 'origin', 'event', 'story', 'mention']
+  function g3Ego(id) {
+    const g = relGraph()
+    const node = g.nodes.get(id)
+    if (!node) return null
+    const pick = (from, max, skip) => {
+      const seen = new Set(skip)
+      const out = []
+      for (const row of R.relationsOf(corpus, from, { types: G3_TYPES })) {
+        if (seen.has(row.other) || row.kind === 'event') continue
+        seen.add(row.other)
+        out.push({ id: row.other, label: row.label, kind: row.kind, rel: (REL[row.type] || {})[row.dir] || (REL[row.type] || {}).label || '' })
+        if (out.length >= max) break
+      }
+      return out
+    }
+    const first = pick(id, 8, [id])
+    const taken = [id, ...first.map((n) => n.id)]
+    const second = []
+    for (const f of first) for (const n of pick(f.id, 2, taken)) { taken.push(n.id); second.push({ ...n, parent: f.id }) }
+    return { center: { id, label: node.label, kind: node.kind }, first, second }
+  }
+  function g3Head(id) {
+    const wrap = $('star') && $('star').querySelector('.nx-g3')
+    if (!wrap) return
+    const ego = g3Ego(id)
+    wrap.querySelector('.nx-g3-head h3').textContent = labelOf(id)
+    wrap.querySelector('.nx-g3-hint').textContent = `${ego ? ego.first.length : 0} 个直接关系 · 点别人移过去 · 再点中心看详情 · 拖动旋转`
+    wrap.querySelector('[data-g3close]').innerHTML = g3.trail.length > 1 ? `← ${esc(labelOf(g3.trail[g3.trail.length - 2]))} <em>Esc</em>` : '← 星图 <em>Esc</em>'
+  }
   function openGraph3d(id) {
     const box = $('star')
     if (!box || !window.ArkStar3D || !window.ArkStar3D.mountGraph || !window.ArkStar3D.supported() || !R) return false
-    const ego = R.egoGraph(corpus, id, { depth: 2, types: ['member', 'origin', 'event', 'story', 'mention'], max: window.innerWidth < 680 ? 26 : 44 })
-    if (ego.nodes.length < 2) return false
+    if (noteId) closeItem()
+    if (g3 && g3.api) { if (g3.trail[g3.trail.length - 1] !== id && g3.api.focus(id)) { g3.trail.push(id); g3Head(id) } return true }
+    const ego = g3Ego(id)
+    if (!ego || !ego.first.length) return false
     if (g3) g3.api.destroy()
     let wrap = box.querySelector('.nx-g3')
     if (!wrap) { wrap = document.createElement('div'); wrap.className = 'nx-g3'; box.appendChild(wrap) }
-    const kinds = [...new Set(ego.nodes.filter((n) => n.id !== id).map((n) => G3_COLOR(n.kind)))]
-    const legend = [['person', '人物'], ['faction', '势力·组织'], ['event', '事件'], ['concept', '概念']].filter(([k]) => kinds.includes(NX_COLOR[k]))
+    const legend = [['person', '人物'], ['faction', '势力·组织'], ['concept', '概念']]
     wrap.innerHTML = `<div class="nx-g3-stage"></div>`
-      + `<div class="nx-g3-head nx-glass"><button class="nx-btn ghost" type="button" data-g3close="1">← 星图 <em>Esc</em></button><div><p class="nx-g3-kicker">关系图谱 <em>Relation map</em></p><h3>${esc(labelOf(id))}</h3><p class="nx-g3-hint">${ego.nodes.length - 1} 个关联 · 拖动旋转 · 滚轮缩放 · 点星点换中心</p></div></div>`
-      + `<div class="nx-g3-legend nx-glass">${legend.map(([k, l]) => `<span style="--kc:${NX_COLOR[k]}"><i></i>${l}</span>`).join('')}<span class="g3ln gold"><b></b>所属 / 出身</span><span class="g3ln"><b></b>同场 / 提及</span></div>`
+      + `<div class="nx-g3-head nx-glass"><button class="nx-btn ghost" type="button" data-g3close="1"></button><div><p class="nx-g3-kicker">关系网 <em>Relations</em></p><h3></h3><p class="nx-g3-hint"></p></div></div>`
+      + `<div class="nx-g3-legend nx-glass">${legend.map(([k, l]) => `<span style="--kc:${NX_COLOR[k]}"><i></i>${l}</span>`).join('')}<span class="g3ln gold"><b></b>直接关系</span><span class="g3ln blue"><b></b>二级关系</span></div>`
     box.classList.add('g3-on')
-    const api = window.ArkStar3D.mountGraph(wrap.querySelector('.nx-g3-stage'), { nodes: ego.nodes, edges: ego.edges, center: id, colorOf: G3_COLOR, onPick: (to) => { if (to !== id) openGraph3d(to) } })
-    g3 = { id, api }
+    g3 = { trail: [id], api: null }
+    g3.api = window.ArkStar3D.mountGraph(wrap.querySelector('.nx-g3-stage'), {
+      center: id, getEgo: g3Ego, colorOf: G3_COLOR, avatarOf,
+      // 点别人：镜头移过去；已经是中心了再点一下：右边弹出详情小面板
+      onPick: (to) => {
+        if (!g3) return
+        if (to === g3.trail[g3.trail.length - 1]) { if (kindOf(to)) { if (noteId === to) closeItem(); else openItem(to) } return }
+        if (noteId) closeItem()
+        if (g3.api.focus(to)) { g3.trail.push(to); g3Head(to) }
+      },
+    })
+    g3Head(id)
     return true
+  }
+  // Esc / 左上按钮：沿原路退回上一个中心，退到头再回原星图
+  function backGraph3d() {
+    if (!g3) return
+    if (g3.trail.length > 1) { g3.trail.pop(); const to = g3.trail[g3.trail.length - 1]; g3.api.focus(to); g3Head(to) } else closeGraph3d()
   }
   function closeGraph3d() {
     if (!g3) return
@@ -853,7 +910,7 @@
     const b = event.target.closest('button')
     if (!b) return false
     if (b.dataset.graph3d) { if (!openGraph3d(b.dataset.graph3d)) location.hash = toolHref('graph', b.dataset.graph3d); return true }
-    if (b.dataset.g3close) { closeGraph3d(); return true }
+    if (b.dataset.g3close) { backGraph3d(); return true }
     if (b.dataset.full) { noteFull = true; tab = 'info'; storyShown = 200; paintPanel(true); return true }
     if (b.dataset.overview) { noteFull = false; paintPanel(true); return true }
     if (b.closest('#nx-panel') && b.dataset.tab) { tab = b.dataset.tab; paintPanel(false); return true }
