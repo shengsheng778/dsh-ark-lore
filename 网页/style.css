@@ -961,3 +961,14 @@ button.nx-chip:hover { border-color: color-mix(in srgb, var(--kc) 70%, transpare
   .nx-halo { animation: none; }
   .nx-copy, .nx-legend, .nx-dock, .nx-p-title, .nx-p-status, .nx-tile, .nx-insight, .nx-sec { animation: none; }
 }
+/* 详情栏里原地展开的完整条目：沿用整页的排版，只是压小一号塞进面板 */
+.nx-full .nx-p-head { position: sticky; top: -16px; z-index: 2; margin: -16px -20px 10px; padding: 12px 20px; background: linear-gradient(180deg, rgba(18, 19, 19, .96), rgba(18, 19, 19, .82)); }
+.nx-full .nx-ov { margin: 0; }
+.nx-full-body .band { margin: 0 0 12px; padding: 14px 0 12px; min-height: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; }
+.nx-full-body .band-fx, .nx-full-body .back { display: none; }
+.nx-full-body .band .card-title { font-size: 24px; }
+.nx-full-body .summary { font-size: 14px; }
+.nx-full-body .tabs { gap: 16px; margin-top: 16px; }
+.nx-full-body .kv { grid-template-columns: 4.5em 1fr; font-size: 13px; }
+.nx-full-body .paper { padding: 14px; }
+.nx-full-body .jump { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }

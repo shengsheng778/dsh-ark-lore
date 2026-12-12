@@ -189,7 +189,7 @@
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && document.body.classList.contains('side-open')) { setSide(false); $('side-toggle').focus() }
     // 首页：Esc 一层一层退——先收详情栏，再回总览
-    else if (event.key === 'Escape' && homeSel >= 0 && $('star') && !event.target.closest('input, textarea')) { if (noteId) closeItem(); else pickSat(-1) }
+    else if (event.key === 'Escape' && homeSel >= 0 && $('star') && !event.target.closest('input, textarea')) { if (noteId && noteFull) { noteFull = false; paintPanel(true) } else if (noteId) closeItem(); else pickSat(-1) }
   })
   $('side').addEventListener('click', (event) => {
     const button = event.target.closest('button')
@@ -622,16 +622,46 @@
       + `<div class="nx-p-scroll" style="--kc:${node.color}">`
       + `<header class="nx-p-head"><span class="nx-p-cat"><i></i>${esc(node.label)}<em>${esc(node.en)}</em></span><button class="nx-x" type="button" data-close-note="1" aria-label="关闭详情（Esc）">×</button></header>`
       + `<div class="nx-p-title"><h2>${esc(title)}</h2>${sub ? `<p class="nx-p-sub">${esc(sub)}</p>` : ''}</div>`
-      + `<div class="nx-p-status"><span class="nx-badge">${esc(badge)}</span><p>${esc(status)}</p><div class="nx-p-actions">${graphLink}<a class="nx-btn" href="${esc(cardHref(id))}">完整条目 <em>Full entry</em> ›</a></div></div>`
+      + `<div class="nx-p-status"><span class="nx-badge">${esc(badge)}</span><p>${esc(status)}</p><div class="nx-p-actions">${graphLink}<button class="nx-btn" type="button" data-full="1">完整条目 <em>Full entry</em> ›</button></div></div>`
       + (tileList.length ? tiles(tileList) : '')
       + body + '</div>'
   }
-  function openItem(id) {
+  // 详情栏里看完整条目：不跳整页，就在这个小面板里原地换成全文；顶上「← 概览」或 Esc 退回概览
+  let noteFull = false
+  function fullPanelHtml(id) {
+    const kind = kindOf(id)
+    const cat = catOf(id)
+    const node = starNodes().find((n) => n.key === cat) || { label: '条目', en: 'Entry', color: '#d8d9d6' }
+    const saved = theme
+    theme = themeOf(id, kind)
+    let body = ''
+    if (kind === 'entity') body = entityHtml(corpus.byId.get(id))
+    else if (kind === 'event') body = eventHtml(corpus.eventById.get(id))
+    else if (kind === 'meme') body = memeHtml(corpus.memeById.get(id))
+    else if (kind === 'story') body = storyHtml(corpus.storyById.get(id))
+    theme = saved
+    return `<p class="nx-p-float">完整条目 <em>Full entry</em> · ${esc(node.label)} <em>${esc(node.en)}</em></p>`
+      + `<div class="nx-p-scroll nx-full" style="--kc:${node.color}">`
+      + `<header class="nx-p-head"><button class="nx-btn ghost nx-ov" type="button" data-overview="1">← 概览 <em>Overview</em></button><button class="nx-x" type="button" data-close-note="1" aria-label="关闭详情（Esc）">×</button></header>`
+      + `<div class="nx-full-body">${body.split(back).join('')}</div></div>`
+  }
+  function paintPanel(top) {
+    const panel = $('nx-panel')
+    if (!panel || !noteId) return
+    panel.innerHTML = noteFull ? fullPanelHtml(noteId) : panelHtml(noteId)
+    panel.classList.toggle('full', noteFull)
+    const scroll = panel.querySelector('.nx-p-scroll')
+    if (scroll && top) scroll.scrollTop = 0
+  }
+  function openItem(id, full) {
     const box = $('star')
     if (!box || !kindOf(id)) return
     noteId = id
+    noteFull = Boolean(full)
+    if (noteFull) { tab = 'info'; storyShown = 200 }
     const panel = $('nx-panel')
-    panel.innerHTML = panelHtml(id)
+    panel.innerHTML = noteFull ? fullPanelHtml(id) : panelHtml(id)
+    panel.classList.toggle('full', noteFull)
     const scroll = panel.querySelector('.nx-p-scroll')
     if (scroll) scroll.scrollTop = 0
     box.querySelectorAll('.nx-item').forEach((el) => el.classList.toggle('on', el.dataset.item === id))
@@ -640,6 +670,8 @@
   }
   function closeItem() {
     noteId = ''
+    noteFull = false
+    if ($('nx-panel')) $('nx-panel').classList.remove('full')
     const box = $('star')
     if (!box) return
     box.querySelectorAll('.nx-item.on').forEach((el) => el.classList.remove('on'))
@@ -691,8 +723,20 @@
   function onStarClick(event) {
     const box = $('star')
     if (!box || !box.contains(event.target)) return false
+    // 全文面板里的条目链接：也在面板里原地换，不跳整页
+    const a = event.target.closest('#nx-panel a[href^="#"]')
+    if (a) {
+      const params = new URLSearchParams(a.getAttribute('href').slice(1))
+      const to = params.get('id')
+      if (!params.get('cat') && !params.get('q') && to && kindOf(to)) { event.preventDefault(); openItem(to, true); return true }
+      return false
+    }
     const b = event.target.closest('button')
     if (!b) return false
+    if (b.dataset.full) { noteFull = true; tab = 'info'; storyShown = 200; paintPanel(true); return true }
+    if (b.dataset.overview) { noteFull = false; paintPanel(true); return true }
+    if (b.closest('#nx-panel') && b.dataset.tab) { tab = b.dataset.tab; paintPanel(false); return true }
+    if (b.closest('#nx-panel') && b.id === 'story-more') { storyShown = Infinity; paintPanel(false); return true }
     if (b.dataset.item) { if (b.dataset.item === noteId) closeItem(); else openItem(b.dataset.item); return true }
     if (b.dataset.open) { openItem(b.dataset.open); return true }
     if (b.dataset.closeNote) { closeItem(); return true }
@@ -845,9 +889,9 @@
     if (isTool(state.cat) && !state.q) document.title = `${state.cat === 'graph' ? '关系图谱' : '考据对照'}${id ? ` · ${nameOf(id)}` : ''} · 方舟记忆库`
   }
   $('detail').addEventListener('click', (event) => {
+    if (onStarClick(event)) return
     const target = event.target.closest('button')
     if (!target) return
-    if (onStarClick(event)) return
     if (target.dataset.tab) {
       tab = target.dataset.tab
       renderDetail()
