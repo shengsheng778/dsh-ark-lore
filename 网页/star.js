@@ -718,5 +718,5 @@
     return { redraw: () => frame(performance.now()), destroy() { cancelAnimationFrame(raf); ro.disconnect() } }
   }
 
-  window.ArkStar = { mount, mountAmbient, mountBadge }
+  window.ArkStar = { mount, mountAmbient, mountBadge, druse, drawDruse, rng, seedOf }
 })()
