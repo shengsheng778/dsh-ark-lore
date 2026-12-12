@@ -534,12 +534,12 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
   const starMat = starMaterial(pr, { bright: 1.4 })
   const sky = pointCloud(stars, starMat)
   scene.add(sky)
-  // 星云三团：冷蓝在左上远处，橙在右下远处，再加一团淡蓝在天顶。都放得够高够低，平视时不会糊在源石背后
-  const nebulae = [[new THREE.Vector3(-70, 45, -55), 60, '110,150,230', 0.12], [new THREE.Vector3(60, -48, -50), 50, '255,110,50', 0.14], [new THREE.Vector3(20, 80, 40), 55, '130,160,230', 0.08]]
+  // 星云三团，全放在地平线以上：镜头是往下俯看的，地平线以下的方向正好在源石背后，放那儿会糊成一片红
+  const nebulae = [[new THREE.Vector3(-70, 45, -55), 60, '110,150,230', 0.12], [new THREE.Vector3(65, 42, 45), 50, '255,110,50', 0.12], [new THREE.Vector3(20, 80, -30), 55, '130,160,230', 0.08]]
   const nebMats = []
   for (const [p, size, rgb, op] of nebulae) {
-    const m = new THREE.SpriteMaterial({ map: nebulaTexture(rnd, rgb), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: op * 3, fog: false })
-    m.userData.base = op * 3
+    const m = new THREE.SpriteMaterial({ map: nebulaTexture(rnd, rgb), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: op, fog: false })
+    m.userData.base = op
     nebMats.push(m)
     const s = new THREE.Sprite(m)
     s.position.copy(p)
