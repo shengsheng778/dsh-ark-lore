@@ -161,7 +161,7 @@ button { font: inherit; color: inherit; }
 
 /* ---------- 星空背景：首页以外都有，页面是盖在上面的玻璃 ---------- */
 .ambient { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; display: block; }
-body.is-home .ambient { display: none; }
+body.is-home .ambient, body:has(.star) .ambient { display: none; }
 body:not(.is-home) { background: var(--bg); }
 .detail { background: transparent; }
 
@@ -170,12 +170,24 @@ body:not(.is-home) { background: var(--bg); }
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 220px 340px 1fr;
+  grid-template-columns: 340px 1fr;
 }
-body.is-home .layout { grid-template-columns: 220px 1fr; }
+body.is-home .layout { grid-template-columns: 1fr; }
 body.is-home .list { display: none; }
 .side, .list, .detail { overflow-y: auto; min-height: 0; position: relative; }
-.side { border-right: 1px solid var(--line); padding: 16px 12px; background: var(--panel); backdrop-filter: blur(14px); }
+.side { border-right: 1px solid var(--line); padding: 12px 12px 24px; background: var(--panel); backdrop-filter: blur(18px); }
+/* 索引抽屉：平时收在左边外面，顶栏「索引」按钮拉出来 */
+.side { position: fixed; z-index: 40; top: 0; left: 0; bottom: 0; width: 264px; transform: translateX(-104%); visibility: hidden; transition: transform 260ms var(--ease), visibility 0s linear 260ms; box-shadow: 0 0 60px rgba(0, 0, 0, .35); }
+body.side-open .side { transform: none; visibility: visible; transition: transform 260ms var(--ease); }
+.scrim { position: fixed; inset: 0; z-index: 39; background: rgba(4, 5, 7, .45); backdrop-filter: blur(2px); opacity: 0; pointer-events: none; transition: opacity 220ms var(--ease); }
+body.side-open .scrim { opacity: 1; pointer-events: auto; }
+.side-head { display: flex; align-items: center; justify-content: space-between; height: 40px; margin-bottom: 6px; }
+.side-head .label { padding: 0 10px; }
+.side .side-close { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; font-size: 18px; color: var(--text-2); grid-template-columns: none; }
+.side-toggle { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 10px; font-size: 12px; flex: none; }
+.side-toggle i { position: relative; width: 14px; height: 10px; border-top: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; }
+.side-toggle i::after { content: ""; position: absolute; left: 0; right: 3px; top: 3px; border-top: 1.5px solid currentColor; }
+body.side-open .side-toggle { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-text); }
 .list { border-right: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: blur(10px); }
 
 .side .label { padding: 16px 10px 8px; display: block; }
@@ -447,7 +459,17 @@ a.tag:hover { background: var(--accent); color: var(--on-accent); text-decoratio
 .star-chip .s { font-size: 11px; color: var(--text-3); line-height: 1.5; margin-top: 2px; }
 .star-chip.on { box-shadow: inset 0 0 0 1px var(--accent), 0 10px 30px rgba(255, 90, 31, .22); }
 .star-chip.on .n i { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
-.star-fan { position: absolute; z-index: 3; right: 32px; top: 96px; bottom: 90px; width: 300px; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
+.star-fan { position: absolute; z-index: 3; right: 32px; top: 96px; bottom: 90px; width: 300px; overflow: hidden; display: flex; flex-direction: column; justify-content: center; transition: opacity 420ms var(--ease), transform 520ms var(--ease); }
+/* 全景：总览时条目列收着，点了卫星镜头飞过去，条目列再从右边滑出来 */
+.star:not(.focused) .star-fan { opacity: 0; transform: translateX(40px); pointer-events: none; }
+.star.focused .star-fan { transition-delay: 260ms; }
+.star-hero { transition: opacity 360ms var(--ease), transform 420ms var(--ease); }
+.star.focused .star-hero { opacity: 0; transform: translateY(-12px); pointer-events: none; }
+.star-chip { transition: box-shadow 160ms var(--ease), background 160ms var(--ease), opacity 300ms var(--ease); }
+.star-back { position: absolute; z-index: 5; left: 28px; top: 24px; height: 34px; padding: 0 14px; font-size: 12px; opacity: 0; pointer-events: none; transition: opacity 300ms var(--ease); }
+.star.focused .star-back { opacity: 1; pointer-events: auto; }
+.star-hint { position: absolute; z-index: 2; left: 36px; bottom: 28px; margin: 0; color: var(--text-3); letter-spacing: .14em; pointer-events: none; }
+.star.focused .star-hint { opacity: 0; }
 .fan-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 8px 16px; }
 .fan-head a { font-size: 12px; color: var(--accent-text); }
 .star-fan .row { position: relative; display: flex; flex-direction: column; justify-content: center; height: 44px; padding: 0 8px 0 16px; border-radius: 8px; color: var(--text); transition: background 140ms var(--ease); }
@@ -611,11 +633,8 @@ mark { background: rgba(255, 90, 31, .22); color: inherit; padding: 0 2px; borde
 
 /* 平板：侧栏挪到顶上一排 */
 @media (max-width: 1060px) {
-  .layout, body.is-home .layout { grid-template-columns: 300px 1fr; grid-template-rows: auto 1fr; }
+  .layout { grid-template-columns: 300px 1fr; }
   body.is-home .layout { grid-template-columns: 1fr; }
-  .side { grid-column: 1 / -1; display: flex; gap: 4px; overflow-x: auto; padding: 8px 12px; border-right: none; border-bottom: 1px solid var(--line); }
-  .side .label { display: none; }
-  .side button { display: flex; gap: 8px; width: auto; white-space: nowrap; height: 32px; padding: 0 12px; }
   .detail { padding: 24px 28px 56px; }
   .star-fan { width: 260px; }
 }
@@ -641,6 +660,12 @@ mark { background: rgba(255, 90, 31, .22); color: inherit; padding: 0 2px; borde
   .star-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 16px 16px 0; }
   .star-chip { position: static; width: 100%; }
   .star-fan { position: static; width: auto; padding: 16px 10px 0; display: block; }
+  .star:not(.focused) .star-fan { display: none; }
+  .star-back { top: 12px; left: 12px; }
+  .star-hint { top: 300px; bottom: auto; }
+  .star.focused .star-hero { display: none; }
+  .side-toggle span { display: none; }
+  .side-toggle { padding: 0 10px; }
   .star .stats { gap: 22px; flex-wrap: wrap; margin-top: 14px; }
   .star .stat b { font-size: 24px; }
   .home-more { padding: 0 16px 40px; }

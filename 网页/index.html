@@ -12,6 +12,7 @@
 <body>
 <canvas class="ambient" id="ambient" aria-hidden="true"></canvas>
 <header class="top">
+  <button class="btn btn-ghost side-toggle" id="side-toggle" type="button" aria-controls="side" aria-expanded="false" aria-label="打开索引"><i aria-hidden="true"></i><span>索引</span></button>
   <a class="brand" href="#" title="回首页"><span class="label">Terra Archive · Ark Lore</span><span class="brand-name">方舟记忆库</span></a>
   <form class="search" id="search" role="search">
     <input id="q" type="search" placeholder="搜干员、人物、势力、事件、章节、梗…" autocomplete="off" aria-label="搜索">
@@ -21,6 +22,7 @@
 </header>
 <div class="layout">
   <nav class="side" id="side" aria-label="分类"></nav>
+  <div class="scrim" id="scrim" aria-hidden="true"></div>
   <section class="list" id="list" aria-label="列表"></section>
   <main class="detail" id="detail" aria-live="polite"></main>
 </div>

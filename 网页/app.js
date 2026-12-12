@@ -170,16 +170,30 @@
   function renderSide() {
     const active = state.q ? '' : state.cat
     const home = !state.q && !state.cat && !state.id
-    $('side').innerHTML = `<button data-home="1" class="side-home" aria-current="${home}"><span class="num">00</span><span>星图总览</span><span class="count">MAP</span></button>`
+    $('side').innerHTML = '<div class="side-head"><span class="label">Index · 索引</span><button class="side-close" data-close="1" type="button" aria-label="收起索引">×</button></div>'
+      + `<button data-home="1" class="side-home" aria-current="${home}"><span class="num">00</span><span>星图总览</span><span class="count">MAP</span></button>`
       + '<span class="label">Index</span>' + CATS.map((c, i) => (
       `<button data-cat="${c.key}" aria-current="${active === c.key}"><span class="num">${pad(i + 1)}</span><span>${esc(c.label)}</span><span class="count">${c.rows.length}</span></button>`
     )).join('') + `<button data-canon="1" aria-current="${!state.q && !state.cat && state.id === 'canon'}"><span class="num">${pad(CATS.length + 1)}</span><span>泰拉常识</span><span class="count">CARD</span></button>`
       + '<span class="label side-sub">Tools</span>'
       + TOOLS.map((t, i) => `<button data-cat="${t.key}" aria-current="${active === t.key}"><span class="num">${pad(CATS.length + 2 + i)}</span><span>${esc(t.label)}</span><span class="count">${esc(t.en)}</span></button>`).join('')
   }
+  // 左边索引收在抽屉里：顶栏按钮拉出来，点了某一项、点遮罩或按 Esc 就收回去
+  const setSide = (open) => {
+    document.body.classList.toggle('side-open', open)
+    $('side-toggle').setAttribute('aria-expanded', String(open))
+    if (open) $('side').querySelector('[aria-current="true"], button:not(.side-close)')?.focus()
+  }
+  $('side-toggle').addEventListener('click', () => setSide(!document.body.classList.contains('side-open')))
+  $('scrim').addEventListener('click', () => setSide(false))
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && document.body.classList.contains('side-open')) { setSide(false); $('side-toggle').focus() }
+  })
   $('side').addEventListener('click', (event) => {
     const button = event.target.closest('button')
     if (!button) return
+    setSide(false)
+    if (button.dataset.close) return
     if (button.dataset.canon) return go({ q: '', cat: '', id: 'canon' })
     if (button.dataset.home) { $('q').value = ''; return go({ q: '', cat: '', id: '', topic: '' }) }
     state.filter = ''
@@ -331,16 +345,18 @@
       return `<a class="archive-card" href="#cat=event&id=${encodeURIComponent(ev.id)}"><span class="label num">EV-${no(ev.index + 1)} · ${esc(dateOf(ev.time))}</span><h3>${esc(ev.title)}</h3>`
         + `${t.en ? `<em class="en">${esc(t.en)}</em>` : ''}<p>${esc(ev.factions.join(' / '))}</p></a>`
     }
-    // 首页：源石星图。中间源石晶簇、六个分类当卫星，选中的分类扇出到右边一列条目；下面是最近收录
+    // 首页：全景源石星图。中间源石晶簇、六个分类当卫星；点一颗镜头飞过去围着它转，右边再展开它的条目；下面是最近收录
     const sats = starNodes()
     const chipsHtml = sats.map((n, i) => `<button class="star-chip${i === homeSel ? ' on' : ''}" type="button" data-sat="${i}" aria-pressed="${i === homeSel}">`
       + `<span class="n"><i></i>${fmt(n.count)}</span><span class="t">${esc(n.label)}<em>${esc(n.en)}</em></span><span class="s">${esc(n.sub)}</span></button>`).join('')
     return '<div class="home">'
-      + '<section class="star" id="star"><canvas class="star-cv" aria-hidden="true"></canvas>'
+      + `<section class="star${homeSel >= 0 ? ' focused' : ''}" id="star"><canvas class="star-cv" aria-hidden="true"></canvas>`
       + `<div class="star-hero"><span class="label">Terra Archive · Vol. __VERSION__</span><h1 class="display">让泰拉的每一段记录，<br>都找得到来处。</h1>`
       + '<p>《明日方舟》世界观资料：势力、人物、泰拉历时间线、剧情目录和社区梗。和 AI 插件里的 <code>ark_find</code> 同一套逻辑，本地运行，不上传。</p>'
       + `<div class="stats">${stat('条目', s.entities)}${stat('事件', s.events)}${stat('剧情', s.stories)}${stat('梗', s.memes)}</div></div>`
       + `<div class="star-chips" role="group" aria-label="分类">${chipsHtml}</div>`
+      + '<button class="btn btn-ghost star-back" type="button" data-sat="-1">← 回到星图</button>'
+      + '<p class="star-hint label" aria-hidden="true">拖动环视 · 点卫星飞过去</p>'
       + `<nav class="star-fan" id="star-fan" aria-label="条目">${fanHtml()}</nav>`
       + '</section>'
       + '<div class="home-more">'
@@ -354,7 +370,7 @@
   // 星图卫星：六个分类，角度是在椭圆上的位置（左上留给标题，右边留给扇出的条目列）
   const SAT_ANGLE = { person: 0.02, faction: 0.95, story: 2.25, event: 3.14, concept: -1.45, meme: -0.55 }
   const FAMOUS = ['阿米娅', '能天使', '德克萨斯', '陈', '凯尔希', '塔露拉', '银灰', '临光', '史尔特尔', '黑角', '推进之王', '煌']
-  let homeSel = 0
+  let homeSel = -1
   let star = null
   let starCache = null
   function starNodes() {
@@ -374,6 +390,7 @@
   }
   function fanHtml() {
     const n = starNodes()[homeSel]
+    if (!n) return ''
     let rows = n.rows
     if (n.key === 'person') {
       const picked = FAMOUS.map((name) => corpus.byId.get(corpus.aliasToId.get(window.ArkLore.norm(name)))).filter((e) => e && e.type === 'person')
@@ -390,7 +407,7 @@
     star = null
     const box = $('star')
     if (!box || !window.ArkStar) return
-    star = window.ArkStar.mount(box, { nodes: starNodes(), sel: homeSel })
+    star = window.ArkStar.mount(box, { nodes: starNodes(), sel: homeSel, onPick: (i) => pickSat(i === homeSel ? -1 : i) })
   }
   // 详情页标题区和图谱中心的小星图；换页时把上一页的停掉
   let badges = []
@@ -412,6 +429,7 @@
     homeSel = i
     const box = $('star')
     if (!box) return
+    box.classList.toggle('focused', i >= 0)
     box.querySelectorAll('.star-chip').forEach((el, k) => { el.classList.toggle('on', k === i); el.setAttribute('aria-pressed', String(k === i)) })
     $('star-fan').innerHTML = fanHtml()
     if (star) star.select(i)
@@ -534,7 +552,7 @@
     else if (state.cat === 'compare' && !state.q) box.innerHTML = `<div>${compareHtml(id)}</div>`
     else if (!id) {
       const at = state.cat ? starNodes().findIndex((n) => n.key === state.cat) : -1
-      if (at >= 0) homeSel = at
+      homeSel = at
       box.innerHTML = `<div>${homeHtml()}</div>`
     }
     else if (kind === 'canon') box.innerHTML = `<div>${canonHtml()}</div>`
@@ -555,7 +573,7 @@
   $('detail').addEventListener('click', (event) => {
     const target = event.target.closest('button')
     if (!target) return
-    if (target.dataset.sat) return pickSat(Number(target.dataset.sat))
+    if (target.dataset.sat) { const i = Number(target.dataset.sat); return pickSat(i === homeSel ? -1 : i) }
     if (target.dataset.tab) {
       tab = target.dataset.tab
       renderDetail()
