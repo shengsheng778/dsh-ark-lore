@@ -334,7 +334,7 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
   fire.position.set(0, 0.15, 0)
   coreRig.add(fire)
   // 内火（13.2）：壳里一团发光体，光只从晶体缝隙和棱边透出来。2~4 个热点在里面慢慢游走，内核点光跟着最亮的那团走
-  const hotGeo = new THREE.SphereGeometry(0.13, 16, 12)
+  const hotGeo = new THREE.SphereGeometry(0.09, 16, 12)
   const hots = Array.from({ length: 3 }, (_, k) => {
     const m = new THREE.Mesh(hotGeo, new THREE.MeshBasicMaterial({ color: ACCENT.clone().multiplyScalar(4), toneMapped: false, fog: false }))
     m.scale.setScalar(k === 0 ? 1.4 : 0.9)
@@ -420,18 +420,31 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
     attenuationColor: new THREE.Color('#CFE0FF'),
     attenuationDistance: 4,
     dispersion: 1.0,
-    envMapIntensity: 0.45,
+    envMapIntensity: 0.6,
+  })
+  const rimMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+    uniforms: { uColor: { value: new THREE.Color('#BFD3FF') }, uAmt: { value: 0.32 } },
+    vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform vec3 uColor; uniform float uAmt; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0), 2.6); gl_FragColor = vec4(uColor * f * uAmt, f * uAmt); }',
   })
   const sats = nodes.map((n, i) => {
     const g = new THREE.Group()
     g.position.copy(satPos[i])
     const glass = new THREE.Mesh(glassGeo, glassMat())
     glass.userData.sat = i
-    const innerMat = obsidian({ emissive: ACCENT.clone(), emissiveIntensity: 0.04, transparent: true })
+    const innerMat = obsidian({ emissive: ACCENT.clone(), emissiveIntensity: 0.08, transparent: true })
     const inner = cluster(rng(40 + i * 7), { count: 4, size: 0.16, veins: 0.8, base: false, glow: 2, mat: innerMat })
     inner.position.y = -0.14
     const light = new THREE.PointLight('#FF6A2A', 0, 1.6, 2)
     light.position.y = -0.05
+    // 菲涅耳边光：真显卡上纯黑底前的透射玻璃只剩外环，球体看不出来；给球边一圈掠射角才亮的冷光，像玻璃的轮廓反光
+    const rimMesh = new THREE.Mesh(glassGeo, rimMat)
+    rimMesh.scale.setScalar(1.004)
+    g.add(rimMesh)
     const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: ICE_SOFT.clone(), transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, fog: false }))
     g.add(inner, light, glass)
     scene.add(g)
@@ -848,7 +861,7 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
     const surge = breath * (1 + click) * (1 + 0.6 * dis)
     fire.intensity = 6 * surge * fireIn * back
     for (const v of veins) v.mat.color.copy(ACCENT).multiplyScalar(core.userData.glow * 0.45 * breath * (1 + click) * (1 + (v.amp - 1) * (v.e || 0)) * (0.25 + 0.75 * fireIn) * back)
-    hots.forEach((h, k) => h.m.material.color.copy(ACCENT_HOT).multiplyScalar((k === 0 ? 4 : 2.5) * surge * fireIn * back))
+    hots.forEach((h, k) => h.m.material.color.copy(ACCENT_HOT).multiplyScalar((k === 0 ? 2.6 : 1.8) * surge * fireIn * back))
     haloIn.scale.setScalar(5.6 * haloB * (1 + 0.45 * f))
     haloOut.scale.setScalar(8.5 * haloB * (1 + 0.45 * f))
     haloIn.material.opacity = 0.12 * fireIn * (1 - 0.3 * f) * (1 + 1.3 * to)
@@ -940,7 +953,7 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
       s.inner.rotation.set(Math.sin(t * 0.3 + s.ph[3]) * (still ? 0 : 0.07), t * 0.35 + i, 0)
       s.innerMat.opacity = s.fade.x
       s.light.intensity = 3 * s.on
-      s.innerMat.emissiveIntensity = 0.04 + 0.06 * s.hover + 0.2 * s.on
+      s.innerMat.emissiveIntensity = 0.08 + 0.06 * s.hover + 0.2 * s.on
       s.inner.userData.veinMat.color.copy(ACCENT).multiplyScalar((1.2 + 1.4 * s.on) * breath * s.fade.x)
       // 细环朝向镜头；选中换橙，点一下外扩一次
       s.ring.position.copy(s.g.position)
