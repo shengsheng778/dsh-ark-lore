@@ -406,8 +406,19 @@
     if (star) star.destroy()
     star = null
     const box = $('star')
-    if (!box || !window.ArkStar) return
-    star = window.ArkStar.mount(box, { nodes: starNodes(), sel: homeSel, onPick: (i) => pickSat(i === homeSel ? -1 : i) })
+    if (!box) return
+    const opts = { nodes: starNodes(), sel: homeSel, onPick: (i) => pickSat(i === homeSel ? -1 : i) }
+    // 能跑 WebGL2 就用 three.js 的真 3D 版；不行（老机器、关了硬件加速）退回 2D 画布版
+    const gl = window.ArkStar3D && window.ArkStar3D.supported()
+    box.classList.toggle('gl', Boolean(gl))
+    try {
+      if (gl) star = window.ArkStar3D.mount(box, opts)
+    } catch (err) {
+      console.warn('3D 星图起不来，换 2D 版', err)
+      box.classList.remove('gl')
+      star = null
+    }
+    if (!star && window.ArkStar) star = window.ArkStar.mount(box, opts)
   }
   // 详情页标题区和图谱中心的小星图；换页时把上一页的停掉
   let badges = []

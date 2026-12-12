@@ -684,3 +684,53 @@ mark { background: rgba(255, 90, 31, .22); color: inherit; padding: 0 2px; borde
 body:not(.is-home) .star-hero { display: none; }
 /* 连线淡一点，让中心的源石和玻璃球节点先被看到 */
 #graph .e:not(.hot):not(.on) { stroke-opacity: .45; }
+
+/* ---------- 首页 3D 星图（WebGL 版）：场景永远是深色，浅色主题下这一块也按深色排字 ---------- */
+.star.gl {
+  --text: #ECECEA; --text-2: #A3A5AA; --text-3: #8A8D94; --line: rgba(255, 255, 255, .1); --line-strong: rgba(255, 255, 255, .3);
+  --chip: rgba(14, 15, 18, .7); --panel: rgba(14, 15, 18, .7); --accent-text: #FF7A45; --accent-soft: rgba(255, 90, 31, .14);
+  --cool: #8FB4FF;
+  background: #040508;
+  color: var(--text);
+}
+.star.gl .star-hero code { background: rgba(255, 255, 255, .08); color: var(--text); }
+.star.gl .star-chips { display: none; }
+.star-tags { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+.sat-pin { width: 0; height: 0; transition: opacity 260ms var(--ease); opacity: var(--fade, 1); }
+.sat-pin.off { opacity: 0 !important; pointer-events: none; }
+.sat-pin.off .sat-tag { pointer-events: none; }
+/* 方舟终端式排版：大号编号 + 一道细引线 + 名字；没有底卡 */
+.sat-tag {
+  position: absolute; left: calc(var(--r, 30px) * .72); top: calc(var(--r, 30px) * -.72 - 26px);
+  display: grid; grid-template-columns: auto 36px auto; align-items: start; gap: 0 8px;
+  padding: 0; border: none; background: none; color: var(--text); text-align: left; white-space: nowrap; cursor: pointer; pointer-events: auto;
+}
+.sat-tag::before { content: ""; position: absolute; left: -7px; top: 30px; width: 5px; height: 5px; border-radius: 50%; background: var(--cool); box-shadow: 0 0 8px var(--cool); }
+.sat-tag .idx { font-family: var(--label); font-weight: 200; font-size: 30px; line-height: 1; letter-spacing: -.02em; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.sat-tag .rule { align-self: center; margin-top: 4px; height: 1px; background: linear-gradient(90deg, var(--line-strong), transparent); }
+.sat-tag .txt { display: flex; flex-direction: column; gap: 1px; padding-top: 1px; }
+.sat-tag b { font-size: 14px; font-weight: 600; letter-spacing: .04em; }
+.sat-tag em { font-family: var(--label); font-style: normal; font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: var(--text-3); }
+.sat-tag small { font-size: 11px; color: var(--text-3); margin-top: 3px; }
+.sat-tag .num { font-family: var(--mono); color: var(--text-2); }
+.sat-tag:hover .idx, .sat-pin.on .idx { color: var(--accent-text); }
+.sat-tag:hover b, .sat-pin.on b { color: #fff; }
+.sat-pin.on .sat-tag::before { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+.sat-pin.on .rule { background: linear-gradient(90deg, var(--accent), transparent); }
+.star-link { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; overflow: visible; }
+.star-link path { fill: none; stroke: var(--accent); stroke-width: 1.2; filter: drop-shadow(0 0 4px rgba(255, 90, 31, .7)); }
+.star-link circle { fill: var(--accent); }
+.star.gl .star-fan .row.hot { background: var(--accent-soft); }
+.star.gl .star-fan .row.hot::before { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.star.gl .star-fan .row.hot b { color: var(--accent-text); }
+.star.gl .star-fan .row::before { background: var(--cool); opacity: .6; }
+.star.gl .star-hint { color: var(--text-3); }
+.star.gl .star-back { color: var(--text); background: rgba(10, 11, 14, .78); backdrop-filter: blur(8px); box-shadow: inset 0 0 0 1px var(--line-strong); }
+@media (max-width: 720px) {
+  .star.gl .star-chips { display: grid; }
+}
+.sat-pin.flip .sat-tag { left: auto; right: calc(var(--r, 30px) * .72); grid-template-columns: auto 36px auto; direction: rtl; }
+.sat-pin.flip .sat-tag > * { direction: ltr; }
+.sat-pin.flip .sat-tag .txt { align-items: flex-end; text-align: right; }
+.sat-pin.flip .sat-tag .rule { background: linear-gradient(270deg, var(--line-strong), transparent); }
+.sat-pin.flip .sat-tag::before { left: auto; right: -7px; }

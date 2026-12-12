@@ -47,6 +47,7 @@ export function buildWeb(corpus, outDir, { withText = false, version = '' } = {}
     .replace('/*__CORPUS__*/', () => scriptSafe(bundleCorpus()))
     .replace('/*__DATA__*/', () => `window.ARK_DATA = ${jsonSafe(data)};`)
     .replace('/*__STAR__*/', () => scriptSafe(read('../网页/star.js')))
+    .replace('/*__STAR3D__*/', () => scriptSafe(read('../网页/star3d.js')))
     .replace('/*__APP__*/', () => scriptSafe(read('../网页/app.js')))
     .replace('/*__PLAY__*/', () => scriptSafe(read('../网页/play.js')))
     .replaceAll('__VERSION__', version || '')
