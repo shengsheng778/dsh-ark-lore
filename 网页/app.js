@@ -169,17 +169,19 @@
 
   function renderSide() {
     const active = state.q ? '' : state.cat
-    $('side').innerHTML = '<span class="label">Index</span>' + CATS.map((c, i) => (
+    const home = !state.q && !state.cat && !state.id
+    $('side').innerHTML = `<button data-home="1" class="side-home" aria-current="${home}"><span class="num">00</span><span>星图总览</span><span class="count">MAP</span></button>`
+      + '<span class="label">Index</span>' + CATS.map((c, i) => (
       `<button data-cat="${c.key}" aria-current="${active === c.key}"><span class="num">${pad(i + 1)}</span><span>${esc(c.label)}</span><span class="count">${c.rows.length}</span></button>`
     )).join('') + `<button data-canon="1" aria-current="${!state.q && !state.cat && state.id === 'canon'}"><span class="num">${pad(CATS.length + 1)}</span><span>泰拉常识</span><span class="count">CARD</span></button>`
       + '<span class="label side-sub">Tools</span>'
       + TOOLS.map((t, i) => `<button data-cat="${t.key}" aria-current="${active === t.key}"><span class="num">${pad(CATS.length + 2 + i)}</span><span>${esc(t.label)}</span><span class="count">${esc(t.en)}</span></button>`).join('')
-      + '<div class="stripe-band" aria-hidden="true"></div>'
   }
   $('side').addEventListener('click', (event) => {
     const button = event.target.closest('button')
     if (!button) return
     if (button.dataset.canon) return go({ q: '', cat: '', id: 'canon' })
+    if (button.dataset.home) { $('q').value = ''; return go({ q: '', cat: '', id: '', topic: '' }) }
     state.filter = ''
     state.faction = ''
     state.shown = 300
@@ -305,7 +307,8 @@
   const tag = (text) => `<span class="tag">${esc(text)}</span>`
   const evItem = (event, here) => `<li${here ? ' class="here"' : ''}><span class="date">${esc(dateOf(event.time))}</span><span class="t">${here ? esc(event.title) : link(event.id, event.title)}</span></li>`
   // 每条顶上一块「封面」：编号小标签 + 大标题 + 细线隔开的外文副标题，纹理和主题色按势力换
-  const head = (label, title, meta, en) => `<header class="band" data-tex="${theme.tex}"><div class="band-fx" aria-hidden="true">${theme.tex === 'ink' ? '<span class="seal">档<br>案</span>' : ''}</div>`
+  // 每条顶上一块标题区：小标签 + 大标题 + 外文副标题，背后一点源石橙的暗晕。全站只用这一种彩色，不再按势力换色
+  const head = (label, title, meta, en) => '<header class="band"><div class="band-fx" aria-hidden="true"></div>'
     + `${back}<span class="label band-code">${label}</span><h1 class="card-title">${esc(title)}</h1>`
     + (en ? `<div class="band-sub"><span class="rule"></span><em>${esc(en)}</em></div>` : '')
     + (meta ? `<div class="card-meta">${meta}</div>` : '') + '</header>'
@@ -315,33 +318,86 @@
   )).join('')}</div>`
   const back = '<button class="btn btn-ghost back" id="back">← Back</button>'
 
+  const fmt = (n) => Number(n).toLocaleString('en-US')
   function homeHtml() {
     const s = corpus.stats()
     const text = TEXT ? `${s.stories - s.storiesPending} 段剧情原文、${s.records} 份干员档案（本机）` : '剧情只有目录，原文需本机下载'
     const tries = ['龙门', '整合运动', '黑角', '切城事件', '刀客塔', '1097']
-    const fmt = (n) => Number(n).toLocaleString('en-US')
     const stat = (label, value) => `<div class="stat"><b>${fmt(value)}</b><span class="label">${label}</span></div>`
     const latest = corpus.events.slice(-3).reverse()
     const card = (ev, i) => {
       const t = pickTheme(ev.factions || [])
-      return `<a class="archive-card"${t.color ? ` style="--tc:${t.color}"` : ''} href="#cat=event&id=${encodeURIComponent(ev.id)}"><span class="label num">EV-${no(ev.index + 1)} · ${esc(dateOf(ev.time))}</span><h3>${esc(ev.title)}</h3>`
+      return `<a class="archive-card" href="#cat=event&id=${encodeURIComponent(ev.id)}"><span class="label num">EV-${no(ev.index + 1)} · ${esc(dateOf(ev.time))}</span><h3>${esc(ev.title)}</h3>`
         + `${t.en ? `<em class="en">${esc(t.en)}</em>` : ''}<p>${esc(ev.factions.join(' / '))}</p></a>`
     }
-    // 首页像一张活动封面：大字标题压一行外文、网点和圆环做底、引言框、一排数字
+    // 首页：源石星图。中间源石晶簇、六个分类当卫星，选中的分类扇出到右边一列条目；下面是最近收录
+    const sats = starNodes()
+    const chipsHtml = sats.map((n, i) => `<button class="star-chip${i === homeSel ? ' on' : ''}" type="button" data-sat="${i}" aria-pressed="${i === homeSel}">`
+      + `<span class="n"><i></i>${fmt(n.count)}</span><span class="t">${esc(n.label)}<em>${esc(n.en)}</em></span><span class="s">${esc(n.sub)}</span></button>`).join('')
     return '<div class="home">'
-      + '<section class="hero"><div class="hero-fx" aria-hidden="true"><i class="ring r1"></i><i class="ring r2"></i></div>'
-      + `<span class="label hero-code">Index / 001 — Terra Archive · ${esc(s.dataVersion || 'Unofficial')}</span>`
-      + '<div class="hero-no"><i></i><span class="label">Vol. __VERSION__ · Archive</span></div>'
-      + '<h1 class="display glitch">方舟记忆库</h1>'
-      + '<div class="band-sub"><span class="rule"></span><em>Terra Archive</em></div>'
-      + '<blockquote class="quote">《明日方舟》世界观资料：势力、人物、泰拉历时间线、剧情目录和社区梗。搜索和 AI 插件里的 <code>ark_find</code> 是同一套逻辑，本地运行，不上传。</blockquote>'
-      + `<div class="stats">${stat('Entities', s.entities)}${stat('Events', s.events)}${stat('Stories', s.stories)}${stat('Memes', s.memes)}</div>`
+      + '<section class="star" id="star"><canvas class="star-cv" aria-hidden="true"></canvas>'
+      + `<div class="star-hero"><span class="label">Terra Archive · Vol. __VERSION__</span><h1 class="display">让泰拉的每一段记录，<br>都找得到来处。</h1>`
+      + '<p>《明日方舟》世界观资料：势力、人物、泰拉历时间线、剧情目录和社区梗。和 AI 插件里的 <code>ark_find</code> 同一套逻辑，本地运行，不上传。</p>'
+      + `<div class="stats">${stat('条目', s.entities)}${stat('事件', s.events)}${stat('剧情', s.stories)}${stat('梗', s.memes)}</div></div>`
+      + `<div class="star-chips" role="group" aria-label="分类">${chipsHtml}</div>`
+      + `<nav class="star-fan" id="star-fan" aria-label="条目">${fanHtml()}</nav>`
       + '</section>'
+      + '<div class="home-more">'
       + `<div class="section-title"><span class="label">Latest</span><h3>最近收录</h3></div><div class="cards">${latest.map(card).join('')}</div>`
       + `<div class="try"><span class="label">Try</span>${tries.map((t) => `<a class="tag" href="#q=${encodeURIComponent(t)}">${esc(t)}</a>`).join('')}</div>`
       + `<p class="card-meta">${esc(text)}</p>`
       + (TEXT ? '<div class="notice"><span class="label">Notice</span>这一份带着本机下载的游戏原文，只给自己看，别上传到网上。</div>' : '')
-      + '</div>'
+      + '</div></div>'
+  }
+
+  // 星图卫星：六个分类，角度是在椭圆上的位置（左上留给标题，右边留给扇出的条目列）
+  const SAT_ANGLE = { person: 0.02, faction: 0.95, story: 2.25, event: 3.14, concept: -1.45, meme: -0.55 }
+  const FAMOUS = ['阿米娅', '能天使', '德克萨斯', '陈', '凯尔希', '塔露拉', '银灰', '临光', '史尔特尔', '黑角', '推进之王', '煌']
+  let homeSel = 0
+  let star = null
+  let starCache = null
+  function starNodes() {
+    if (starCache) return starCache
+    const years = corpus.events.map((e) => e.time && e.time.year).filter(Boolean)
+    const sub = {
+      person: `按势力分 ${factionSize.size} 组`,
+      faction: `国家 ${powers.filter((e) => e.type === 'nation').length} · 组织 ${powers.filter((e) => e.type === 'org').length}`,
+      concept: concepts.slice(0, 3).map((e) => e.name).join(' · '),
+      event: years.length ? `泰拉历 ${Math.min(...years)}–${Math.max(...years)}` : '',
+      story: `${new Set(corpus.stories.map((e) => e.chapter)).size} 个篇章`,
+      meme: '外号 · 语音 · 社区黑话',
+    }
+    const EN_PLURAL = { person: 'Operators', faction: 'Factions', concept: 'Concepts', event: 'Timeline', story: 'Stories', meme: 'Memes' }
+    starCache = CATS.filter((c) => c.key in SAT_ANGLE).map((c) => ({ key: c.key, label: c.label, en: EN_PLURAL[c.key], count: c.rows.length, sub: sub[c.key] || '', angle: SAT_ANGLE[c.key], rows: c.rows }))
+    return starCache
+  }
+  function fanHtml() {
+    const n = starNodes()[homeSel]
+    let rows = n.rows
+    if (n.key === 'person') {
+      const picked = FAMOUS.map((name) => corpus.byId.get(corpus.aliasToId.get(window.ArkLore.norm(name)))).filter((e) => e && e.type === 'person')
+      rows = picked.length >= 6 ? picked : rows
+    }
+    if (n.key === 'event') rows = rows.slice().reverse()
+    const title = (row) => row.name || row.title || row.term
+    const sub = (row) => row.summary || row.meaning || (row.time ? dateOf(row.time) : row.chapter) || ''
+    return `<div class="fan-head"><span class="label">${esc(n.en)} · ${fmt(n.count)}</span><a href="#cat=${n.key}">查看全部 →</a></div>`
+      + rows.slice(0, 12).map((row) => `<a class="row" href="#cat=${n.key}&id=${encodeURIComponent(row.id)}"><b>${esc(title(row))}</b><small>${esc(sub(row))}</small></a>`).join('')
+  }
+  function mountStar() {
+    if (star) star.destroy()
+    star = null
+    const box = $('star')
+    if (!box || !window.ArkStar) return
+    star = window.ArkStar.mount(box, { nodes: starNodes(), sel: homeSel })
+  }
+  function pickSat(i) {
+    homeSel = i
+    const box = $('star')
+    if (!box) return
+    box.querySelectorAll('.star-chip').forEach((el, k) => { el.classList.toggle('on', k === i); el.setAttribute('aria-pressed', String(k === i)) })
+    $('star-fan').innerHTML = fanHtml()
+    if (star) star.select(i)
   }
 
   function entityHtml(e) {
@@ -453,10 +509,10 @@
     const box = $('detail')
     const id = state.id
     const kind = id ? kindOf(id) : null
+    const home = !id && !state.q && !isTool(state.cat)
     document.body.classList.toggle('show-detail', Boolean(kind))
+    document.body.classList.toggle('is-home', home && !state.cat)
     theme = themeOf(id, kind)
-    if (theme.color) box.style.setProperty('--tc', theme.color)
-    else box.style.removeProperty('--tc')
     if (state.cat === 'graph' && !state.q) box.innerHTML = `<div>${graphHtml(id)}</div>`
     else if (state.cat === 'compare' && !state.q) box.innerHTML = `<div>${compareHtml(id)}</div>`
     else if (!id) box.innerHTML = `<div>${homeHtml()}</div>`
@@ -469,12 +525,15 @@
     else box.innerHTML = `<div>${back}<div class="empty"><span class="label">No data</span>没有「${esc(id)}」这一条。</div></div>`
     box.firstElementChild?.classList.add('enter')
     if (state.cat === 'graph' && !state.q) mountGraph()
+    if ($('star')) mountStar()
+    else if (star) { star.destroy(); star = null }
     document.title = kind && kind !== 'canon' ? `${nameOf(id)} · 方舟记忆库` : kind === 'canon' ? '泰拉常识 · 方舟记忆库' : '方舟记忆库'
     if (isTool(state.cat) && !state.q) document.title = `${state.cat === 'graph' ? '关系图谱' : '考据对照'}${id ? ` · ${nameOf(id)}` : ''} · 方舟记忆库`
   }
   $('detail').addEventListener('click', (event) => {
     const target = event.target.closest('button')
     if (!target) return
+    if (target.dataset.sat) return pickSat(Number(target.dataset.sat))
     if (target.dataset.tab) {
       tab = target.dataset.tab
       renderDetail()
@@ -706,8 +765,12 @@
       const a = nodes[l.s]
       const b = nodes[l.t]
       const width = Math.min(4, 0.8 + Math.log2(1 + l.w) * 0.7).toFixed(2)
-      return `<line class="e e-${l.type}" data-edge="${i}" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke-width="${width}"><title>${esc(`${a.label} · ${l.edges.map((e) => REL[e.type].label).join('、')} · ${b.label}`)}</title></line>`
-        + `<line class="e-hit" data-edge="${i}" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"></line>`
+      // 连线弯一点，和首页星图同一套曲线
+      const mx = (a.x + b.x) / 2 + (b.y - a.y) * 0.12
+      const my = (a.y + b.y) / 2 - (b.x - a.x) * 0.12
+      const d = `M${a.x.toFixed(1)} ${a.y.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`
+      return `<path class="e e-${l.type}" data-edge="${i}" d="${d}" stroke-width="${width}"><title>${esc(`${a.label} · ${l.edges.map((e) => REL[e.type].label).join('、')} · ${b.label}`)}</title></path>`
+        + `<path class="e-hit" data-edge="${i}" d="${d}"></path>`
     }).join('')
     const dots = nodes.map((n, i) => {
       const isCenter = n.id === graphView.center

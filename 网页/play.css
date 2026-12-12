@@ -1,10 +1,7 @@
-/* 玩法页（剧情问答、每日一档、人设卡）。沿用查询界面的规则：细线、角标、英文小标签、强调色少量。 */
+/* 玩法页（剧情问答、每日一档、人设卡）。沿用查询界面的规则：圆角柔光、英文小标签、只用源石橙一种彩色。 */
 .play-open { margin-left: auto; height: 32px; padding: 0 12px; font-size: 11px; }
 .play-open + .theme { margin-left: 0; }
 body.playing .layout { display: none; }
-/* 顶栏和底栏上对着分栏线的小方块，玩法页没有分栏，一起藏掉 */
-body.playing .top.corner::before, body.playing .top.corner::after,
-body.playing .foot.corner::before, body.playing .foot.corner::after { display: none; }
 .play { flex: 1; min-height: 0; overflow: auto; }
 .play[hidden] { display: none; }
 .play-inner { max-width: 1120px; margin: 0 auto; padding: 30px 40px 64px; }
@@ -18,64 +15,63 @@ body.playing .foot.corner::before, body.playing .foot.corner::after { display: n
 .play-form label.grow { flex: 1; }
 .play-form input, .play-form select {
   font: inherit; font-size: 14px; height: 38px; padding: 0 12px;
-  color: var(--text); background: var(--bg-raised); border: 1px solid var(--line);
+  color: var(--text); background: var(--bg-raised); border: none; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line);
 }
-.play-form input:focus, .play-form select:focus { outline: none; border-color: var(--accent); }
+.play-form input:focus, .play-form select:focus { outline: none; box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px var(--accent-soft); }
 .play-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 8px; }
-.btn.mini { height: 24px; padding: 0 10px; font-size: 11px; margin-left: auto; }
+.btn.mini { height: 26px; padding: 0 12px; font-size: 11px; margin-left: auto; }
 .play .section-title { align-items: center; }
 .play-pre {
   margin: 0; padding: 14px 16px; max-height: 340px; overflow: auto;
-  background: var(--bg-raised); border: 1px solid var(--line);
+  background: var(--bg-raised); border-radius: var(--radius); box-shadow: inset 0 0 0 1px var(--line);
   font-family: var(--sans); font-size: 13px; line-height: 1.75; white-space: pre-wrap; word-break: break-word;
 }
 
 /* 问答 */
 .quiz { max-width: 760px; }
 .quiz-type { cursor: pointer; height: 28px; padding: 0 12px; background: transparent; }
-.quiz-type.on { border-color: var(--accent); color: var(--accent); }
-.quiz-type.on::before { content: "▸ "; font-size: 10px; }
+.quiz-type { border: none; }
+.quiz-type.on { background: var(--accent); color: var(--on-accent); }
 .quiz-type:disabled { cursor: not-allowed; opacity: .45; text-decoration: line-through; }
 .quiz-bar { display: flex; justify-content: space-between; margin: 22px 0 8px; }
-.quiz-progress { height: 2px; background: var(--line); }
+.quiz-progress { height: 4px; border-radius: 2px; overflow: hidden; background: var(--line); }
 .quiz-progress i { display: block; height: 100%; background: var(--accent); transition: width 200ms var(--ease); }
-.quiz-q { font-family: var(--serif); font-weight: 600; font-size: 24px; line-height: 1.45; margin: 26px 0 6px; }
+.quiz-q { font-weight: 700; font-size: 24px; line-height: 1.45; margin: 26px 0 6px; }
 .quiz-ctx { color: var(--text-2); font-size: 13px; margin: 6px 0 0; }
 .quiz .quiz-quote { --tc: var(--accent); max-width: none; margin-top: 30px; color: var(--text); font-size: 16px; }
 .quiz-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 26px; }
 .quiz-opt {
   display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 10px 16px; text-align: left;
-  background: var(--bg-raised); border: 1px solid var(--line); cursor: pointer;
-  transition: border-color 120ms ease-out, background 120ms ease-out;
+  background: var(--bg-raised); border: none; border-radius: var(--radius); box-shadow: inset 0 0 0 1px var(--line), var(--shadow-s); cursor: pointer;
+  transition: box-shadow 140ms var(--ease), transform 140ms var(--ease);
 }
-.quiz-opt:hover:not(:disabled) { border-color: var(--line-strong); }
+.quiz-opt:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--line-strong), var(--shadow); transform: translateY(-1px); }
 .quiz-opt .num { font-size: 13px; }
 .quiz-opt:disabled { cursor: default; }
-.quiz-opt.is-right { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
-.quiz-opt.is-right .num { color: var(--accent); }
-.quiz-opt.is-wrong { border-color: var(--danger); box-shadow: inset 4px 0 0 var(--danger); opacity: .8; }
-.quiz-explain { margin-top: 18px; padding: 12px 16px; border: 1px solid var(--line); font-size: 14px; }
+.quiz-opt.is-right { box-shadow: inset 0 0 0 1px var(--accent), inset 4px 0 0 var(--accent); }
+.quiz-opt.is-right .num { color: var(--accent-text); }
+.quiz-opt.is-wrong { box-shadow: inset 0 0 0 1px var(--danger), inset 4px 0 0 var(--danger); opacity: .8; }
+.quiz-explain { margin-top: 18px; padding: 12px 16px; border-radius: var(--radius); background: var(--bg-raised); box-shadow: inset 0 0 0 1px var(--line); font-size: 14px; }
 .quiz-explain .label { display: block; margin-bottom: 6px; }
-.quiz-explain.ok .label { color: var(--accent); }
+.quiz-explain.ok .label { color: var(--accent-text); }
 .quiz-explain.ng .label { color: var(--danger); }
 .quiz-done { padding-top: 26px; }
 .quiz-score { display: flex; align-items: baseline; gap: 10px; margin: 18px 0 8px; font-family: var(--label); }
-.quiz-score b { font-size: 96px; line-height: 1; font-weight: 500; color: var(--accent); }
+.quiz-score b { font-size: 96px; line-height: 1; font-weight: 300; color: var(--accent-text); }
 .quiz-score span { font-size: 28px; color: var(--text-2); }
 
 /* 每日一档 */
 .daily { display: grid; grid-template-columns: minmax(280px, 420px) 1fr; gap: 32px; margin-top: 24px; align-items: start; }
-.daily-card { position: sticky; top: 0; border: 1px solid var(--line); background: var(--bg-slab); }
+.daily-card { position: sticky; top: 0; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); background: var(--bg-slab); }
 .daily-card canvas { display: block; width: 100%; height: auto; }
 .daily-side .play-form { margin-top: 0; }
 
 /* 人设卡 */
 .persona { max-width: 900px; margin-top: 18px; }
-.persona-head { display: grid; grid-template-columns: repeat(4, 1fr); margin: 22px 0 0; border: 1px solid var(--line); }
-.persona-head .stat { padding: 12px 16px; border-right: 1px solid var(--line); }
-.persona-head .stat:last-child { border-right: none; }
-.persona-head .stat b { display: block; font-family: var(--label); font-weight: 500; font-size: 26px; line-height: 1.2; margin-bottom: 4px; }
-.persona-head .stat:first-child b { color: var(--accent); }
+.persona-head { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 22px 0 0; }
+.persona-head .stat { padding: 12px 16px; border-radius: var(--radius); background: var(--bg-raised); box-shadow: inset 0 0 0 1px var(--line); }
+.persona-head .stat b { display: block; font-family: var(--label); font-weight: 300; font-size: 26px; line-height: 1.2; margin-bottom: 4px; }
+.persona-head .stat:first-child b { color: var(--accent-text); }
 .persona .persona-out { max-height: 520px; margin-top: 14px; }
 
 @media (max-width: 860px) {
@@ -84,8 +80,6 @@ body.playing .foot.corner::before, body.playing .foot.corner::after { display: n
   .daily-card { position: static; max-width: 420px; }
   .quiz-opts { grid-template-columns: 1fr; }
   .persona-head { grid-template-columns: repeat(2, 1fr); }
-  .persona-head .stat:nth-child(2) { border-right: none; }
-  .persona-head .stat:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
 }
 @media (max-width: 680px) {
   .play-open { margin-left: auto; }
