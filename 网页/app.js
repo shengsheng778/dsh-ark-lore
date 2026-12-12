@@ -169,17 +169,35 @@
 
   function renderSide() {
     const active = state.q ? '' : state.cat
-    $('side').innerHTML = '<span class="label">Index</span>' + CATS.map((c, i) => (
+    const home = !state.q && !state.cat && !state.id
+    $('side').innerHTML = '<div class="side-head"><span class="label">Index · 索引</span><button class="side-close" data-close="1" type="button" aria-label="收起索引">×</button></div>'
+      + `<button data-home="1" class="side-home" aria-current="${home}"><span class="num">00</span><span>星图总览</span><span class="count">MAP</span></button>`
+      + '<span class="label">Index</span>' + CATS.map((c, i) => (
       `<button data-cat="${c.key}" aria-current="${active === c.key}"><span class="num">${pad(i + 1)}</span><span>${esc(c.label)}</span><span class="count">${c.rows.length}</span></button>`
     )).join('') + `<button data-canon="1" aria-current="${!state.q && !state.cat && state.id === 'canon'}"><span class="num">${pad(CATS.length + 1)}</span><span>泰拉常识</span><span class="count">CARD</span></button>`
       + '<span class="label side-sub">Tools</span>'
       + TOOLS.map((t, i) => `<button data-cat="${t.key}" aria-current="${active === t.key}"><span class="num">${pad(CATS.length + 2 + i)}</span><span>${esc(t.label)}</span><span class="count">${esc(t.en)}</span></button>`).join('')
-      + '<div class="stripe-band" aria-hidden="true"></div>'
   }
+  // 左边索引收在抽屉里：顶栏按钮拉出来，点了某一项、点遮罩或按 Esc 就收回去
+  const setSide = (open) => {
+    document.body.classList.toggle('side-open', open)
+    $('side-toggle').setAttribute('aria-expanded', String(open))
+    if (open) $('side').querySelector('[aria-current="true"], button:not(.side-close)')?.focus()
+  }
+  $('side-toggle').addEventListener('click', () => setSide(!document.body.classList.contains('side-open')))
+  $('scrim').addEventListener('click', () => setSide(false))
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && document.body.classList.contains('side-open')) { setSide(false); $('side-toggle').focus() }
+    // 首页：Esc 一层一层退——先收详情栏，再回总览
+    else if (event.key === 'Escape' && homeSel >= 0 && $('star') && !event.target.closest('input, textarea')) { if (g3 && noteId && noteFull) { noteFull = false; paintPanel(true) } else if (g3 && noteId) closeItem(); else if (g3) backGraph3d(); else if (noteId && noteFull) { noteFull = false; paintPanel(true) } else if (noteId) closeItem(); else if (inStory() && storyPath.length) storyUp(); else pickSat(-1) }
+  })
   $('side').addEventListener('click', (event) => {
     const button = event.target.closest('button')
     if (!button) return
+    setSide(false)
+    if (button.dataset.close) return
     if (button.dataset.canon) return go({ q: '', cat: '', id: 'canon' })
+    if (button.dataset.home) { $('q').value = ''; return go({ q: '', cat: '', id: '', topic: '' }) }
     state.filter = ''
     state.faction = ''
     state.shown = 300
@@ -305,7 +323,9 @@
   const tag = (text) => `<span class="tag">${esc(text)}</span>`
   const evItem = (event, here) => `<li${here ? ' class="here"' : ''}><span class="date">${esc(dateOf(event.time))}</span><span class="t">${here ? esc(event.title) : link(event.id, event.title)}</span></li>`
   // 每条顶上一块「封面」：编号小标签 + 大标题 + 细线隔开的外文副标题，纹理和主题色按势力换
-  const head = (label, title, meta, en) => `<header class="band" data-tex="${theme.tex}"><div class="band-fx" aria-hidden="true">${theme.tex === 'ink' ? '<span class="seal">档<br>案</span>' : ''}</div>`
+  // 每条顶上一块标题区：小标签 + 大标题 + 外文副标题，背后一点源石橙的暗晕。全站只用这一种彩色，不再按势力换色
+  // 右边是这一条专属的小星图：按标题生成的一块源石，外圈转着几颗卫星
+  const head = (label, title, meta, en) => `<header class="band"><div class="band-fx" aria-hidden="true"><canvas class="band-cv" data-key="${esc(title)}"></canvas></div>`
     + `${back}<span class="label band-code">${label}</span><h1 class="card-title">${esc(title)}</h1>`
     + (en ? `<div class="band-sub"><span class="rule"></span><em>${esc(en)}</em></div>` : '')
     + (meta ? `<div class="card-meta">${meta}</div>` : '') + '</header>'
@@ -315,33 +335,608 @@
   )).join('')}</div>`
   const back = '<button class="btn btn-ghost back" id="back">← Back</button>'
 
+  const fmt = (n) => Number(n).toLocaleString('en-US')
   function homeHtml() {
     const s = corpus.stats()
     const text = TEXT ? `${s.stories - s.storiesPending} 段剧情原文、${s.records} 份干员档案（本机）` : '剧情只有目录，原文需本机下载'
     const tries = ['龙门', '整合运动', '黑角', '切城事件', '刀客塔', '1097']
-    const fmt = (n) => Number(n).toLocaleString('en-US')
     const stat = (label, value) => `<div class="stat"><b>${fmt(value)}</b><span class="label">${label}</span></div>`
     const latest = corpus.events.slice(-3).reverse()
     const card = (ev, i) => {
       const t = pickTheme(ev.factions || [])
-      return `<a class="archive-card"${t.color ? ` style="--tc:${t.color}"` : ''} href="#cat=event&id=${encodeURIComponent(ev.id)}"><span class="label num">EV-${no(ev.index + 1)} · ${esc(dateOf(ev.time))}</span><h3>${esc(ev.title)}</h3>`
+      return `<a class="archive-card" href="#cat=event&id=${encodeURIComponent(ev.id)}"><span class="label num">EV-${no(ev.index + 1)} · ${esc(dateOf(ev.time))}</span><h3>${esc(ev.title)}</h3>`
         + `${t.en ? `<em class="en">${esc(t.en)}</em>` : ''}<p>${esc(ev.factions.join(' / '))}</p></a>`
     }
-    // 首页像一张活动封面：大字标题压一行外文、网点和圆环做底、引言框、一排数字
+    // 首页：神经星图。中间源石核心，六个分类是玻璃泡；点分类 → 核心退到左边、触须扇出条目；点条目 → 右边滑出详情栏（原地展开）
+    const sats = starNodes()
+    const satsHtml = sats.map((n, i) => `<button class="nx-sat" type="button" data-sat="${i}" style="--tint:${n.tint}" aria-label="${esc(n.label)} ${esc(n.en)}，${n.count} 条"><canvas aria-hidden="true"></canvas></button>`).join('')
+    const labelsHtml = sats.map((n, i) => `<button class="nx-label" type="button" data-sat="${i}" tabindex="-1" style="--mod:${n.color}">`
+      + `<span class="no">${pad(i + 1)}</span><span class="ct">${fmt(n.count)}</span><span class="nm">${esc(n.label)}<em>${esc(n.en)}</em></span><span class="sb">${esc(n.sub)}</span></button>`).join('')
+    const nxTries = ['龙门', '整合运动', '阿米娅', '切城事件', '刀客塔', '源石']
+    const kpi = (zh, en, v, gold) => `<div${gold ? ' class="g"' : ''}><span>${zh}<em>${en}</em></span><strong>${fmt(v)}</strong></div>`
     return '<div class="home">'
-      + '<section class="hero"><div class="hero-fx" aria-hidden="true"><i class="ring r1"></i><i class="ring r2"></i></div>'
-      + `<span class="label hero-code">Index / 001 — Terra Archive · ${esc(s.dataVersion || 'Unofficial')}</span>`
-      + '<div class="hero-no"><i></i><span class="label">Vol. __VERSION__ · Archive</span></div>'
-      + '<h1 class="display glitch">方舟记忆库</h1>'
-      + '<div class="band-sub"><span class="rule"></span><em>Terra Archive</em></div>'
-      + '<blockquote class="quote">《明日方舟》世界观资料：势力、人物、泰拉历时间线、剧情目录和社区梗。搜索和 AI 插件里的 <code>ark_find</code> 是同一套逻辑，本地运行，不上传。</blockquote>'
-      + `<div class="stats">${stat('Entities', s.entities)}${stat('Events', s.events)}${stat('Stories', s.stories)}${stat('Memes', s.memes)}</div>`
+      + `<section class="nx" id="star" data-stage="hub" aria-label="泰拉档案神经星图">`
+      + '<canvas class="nx-net" aria-hidden="true"></canvas>'
+      + '<div class="nx-orb" aria-hidden="true"><div class="nx-halo"></div><canvas class="nx-core"></canvas><canvas class="nx-dust"></canvas></div>'
+      + '<svg class="nx-threads" aria-hidden="true"></svg>'
+      + satsHtml + labelsHtml
+      + `<div class="nx-fan" id="star-fan" role="list" aria-label="条目">${fanHtml()}</div>`
+      + `<div class="nx-copy"><p class="nx-eyebrow">TERRA ARCHIVE · VOL. __VERSION__ <span>明日方舟世界观记忆库</span></p>`
+      + '<h1>让泰拉的每一段记录，<br>都找得到来处。</h1><p class="nx-en">Every record of Terra, traced to its source.</p>'
+      + `<p class="nx-meta">${sats.length} 个分类 <em>categories</em> · ${fmt(s.entities)} 条目 <em>entries</em> · ${fmt(s.events)} 事件 <em>events</em></p>`
+      + '<p class="nx-tip">点击分类，展开条目 · <em>Tap a category to expand</em></p></div>'
+      + `<nav class="nx-crumbs" id="nx-crumbs" aria-label="星图路径">${crumbsHtml()}</nav>`
+      + `<div class="nx-legend nx-glass" aria-label="图例"><h3>图例 <em>Legend</em></h3>${sats.map((n, i) => `<button type="button" data-sat="${i}"><i style="--kc:${n.color}"></i>${esc(n.label)}<em>${esc(n.en)}</em><b>${fmt(n.count)}</b></button>`).join('')}`
+      + '<div class="nx-lines"><span><i class="g3ln gold"></i>同场事件 <em>Co-event</em></span><span><i class="ln"></i>所属 <em>Member</em></span></div></div>'
+      + '<div class="nx-dock nx-glass">'
+      + `<div class="nx-kpis">${kpi('条目', 'Entries', s.entities)}${kpi('事件', 'Events', s.events)}${kpi('剧情', 'Stories', s.stories, true)}${kpi('梗', 'Memes', s.memes)}</div>`
+      + '<form class="nx-ask" id="nx-ask" role="search"><input id="nx-q" type="search" autocomplete="off" placeholder="问问泰拉档案… 干员、势力、事件、梗" aria-label="搜索泰拉档案"><button type="submit" aria-label="搜索">↵</button></form>'
+      + `<div class="nx-chips"><span class="me">试试 <em>Try</em></span>${nxTries.map((t) => `<button type="button" data-try="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`
+      + '<p class="nx-hint">选一条，右边展开详情 · <em>Select an entry to see its details</em></p>'
+      + '<aside class="nx-panel" id="nx-panel" aria-label="条目详情" aria-live="polite"></aside>'
       + '</section>'
+      + '<div class="home-more">'
       + `<div class="section-title"><span class="label">Latest</span><h3>最近收录</h3></div><div class="cards">${latest.map(card).join('')}</div>`
       + `<div class="try"><span class="label">Try</span>${tries.map((t) => `<a class="tag" href="#q=${encodeURIComponent(t)}">${esc(t)}</a>`).join('')}</div>`
       + `<p class="card-meta">${esc(text)}</p>`
       + (TEXT ? '<div class="notice"><span class="label">Notice</span>这一份带着本机下载的游戏原文，只给自己看，别上传到网上。</div>' : '')
-      + '</div>'
+      + '</div></div>'
+  }
+
+  // 星图分类：六个玻璃泡，角度（度，0 = 正右，顺时针）是在核心外椭圆上的位置——左上留给标题，正下方留给搜索栏
+  const SAT_ANGLE = { person: 195, event: 148, concept: -115, faction: -55, meme: 0, story: 40 }
+  // 每类一种淡彩（参考看板的银灰 + 淡彩做法）；玻璃泡里的源石原本是橙色，用 hue-rotate 转到这个色上
+  const NX_COLOR = { person: '#c3bcf2', faction: '#ecc98f', concept: '#e2e5e8', event: '#acd6e8', story: '#ace0cf', meme: '#e8b7c8' }
+  const NX_TINT = { person: 'hue-rotate(228deg) saturate(.9)', faction: 'hue-rotate(16deg) saturate(.85)', concept: 'saturate(.12) brightness(1.2)', event: 'hue-rotate(178deg) saturate(.85)', story: 'hue-rotate(138deg) saturate(.8)', meme: 'hue-rotate(318deg) saturate(.8)' }
+  const FAMOUS = ['阿米娅', '能天使', '德克萨斯', '陈', '凯尔希', '塔露拉', '银灰', '临光', '史尔特尔', '黑角', '推进之王', '煌']
+  let homeSel = -1
+  let star = null
+  let starCache = null
+  function starNodes() {
+    if (starCache) return starCache
+    const years = corpus.events.map((e) => e.time && e.time.year).filter(Boolean)
+    const sub = {
+      person: `按势力分 ${factionSize.size} 组`,
+      faction: `国家 ${powers.filter((e) => e.type === 'nation').length} · 组织 ${powers.filter((e) => e.type === 'org').length}`,
+      concept: concepts.slice(0, 3).map((e) => e.name).join(' · '),
+      event: years.length ? `泰拉历 ${Math.min(...years)}–${Math.max(...years)}` : '',
+      story: `${new Set(corpus.stories.map((e) => e.chapter)).size} 个篇章`,
+      meme: '外号 · 语音 · 社区黑话',
+    }
+    const EN_PLURAL = { person: 'Operators', faction: 'Factions', concept: 'Concepts', event: 'Timeline', story: 'Stories', meme: 'Memes' }
+    starCache = CATS.filter((c) => c.key in SAT_ANGLE).map((c) => ({ key: c.key, label: c.label, en: EN_PLURAL[c.key], count: c.rows.length, sub: sub[c.key] || '', angle: SAT_ANGLE[c.key], color: NX_COLOR[c.key], tint: NX_TINT[c.key], rows: c.rows }))
+    return starCache
+  }
+  // 背景网：每类挑一些条目当光点，同一事件里一起出现的连成金线，所属关系连成细线
+  let netCache = null
+  function netData() {
+    if (netCache) return netCache
+    const sats = starNodes()
+    const rnd = window.ArkStar.rng(31)
+    const nodes = []
+    const at = new Map()
+    const per = { person: 26, faction: 16, concept: 9, event: 18, story: 12, meme: 10 }
+    const gauss = () => (rnd() + rnd() + rnd() - 1.5) / 1.5
+    sats.forEach((n, c) => {
+      let rows = n.rows
+      if (n.key === 'person') {
+        const famous = FAMOUS.map((name) => corpus.byId.get(corpus.aliasToId.get(window.ArkLore.norm(name)))).filter(Boolean)
+        rows = [...famous, ...rows.filter((r) => !famous.includes(r))]
+      }
+      if (n.key === 'event') rows = rows.slice().reverse()
+      rows.slice(0, per[n.key] || 12).forEach((row, k) => {
+        at.set(row.id, nodes.length)
+        nodes.push({ c, a: gauss() * 24, d: 0.38 + rnd() * 0.8, r: 1.6 + rnd() * 1.6, label: k < 3 ? String(row.name || row.title || row.term).slice(0, 10) : '', star: k < 2 })
+      })
+    })
+    const links = []
+    const seen = new Set()
+    const add = (a, b, gold) => {
+      if (a == null || b == null || a === b) return
+      const key = a < b ? `${a}-${b}` : `${b}-${a}`
+      if (seen.has(key)) return
+      seen.add(key)
+      links.push([a, b, gold])
+    }
+    for (const ev of corpus.events) {
+      const here = [ev.id, ...ev.entities].map((id) => at.get(id)).filter((i) => i != null)
+      for (let i = 1; i < Math.min(here.length, 3) && links.length < 90; i++) add(here[0], here[i], true)
+    }
+    for (const e of corpus.entities) {
+      if (!e.faction || !at.has(e.id)) continue
+      const f = corpus.aliasToId.get(window.ArkLore.norm(e.faction))
+      add(at.get(e.id), at.get(f), false)
+    }
+    netCache = { nodes, links }
+    return netCache
+  }
+  // 条目属于哪一类（详情栏的标签和颜色用）
+  const catOf = (id) => {
+    const kind = kindOf(id)
+    if (kind === 'entity') { const e = corpus.byId.get(id); return e.type === 'person' ? 'person' : e.type === 'concept' ? 'concept' : 'faction' }
+    return kind === 'event' || kind === 'story' || kind === 'meme' ? kind : ''
+  }
+  // 选中分类后扇出的条目：一页放得下多少放多少，下面翻页；点一条在右边原地展开，不换页
+  let fanPage = 0
+  let noteId = ''
+  // 剧情不一上来铺开两千多段：先分大类（主线、支线活动、故事集、干员密录、集成战略），再分章节/活动/干员/主题，最后才是一段段剧情。
+  // 分组只按数据里有的信息来：主线按关卡编号分章（章名取自游戏数据 story_review_table 的主线条目），活动按篇章名，
+  // 故事集名单也取自 story_review_table（entryType 为 MINI_ACTIVITY 的活动），分不出来的一律归「其他」。
+  const MAIN_EP = ['黑暗时代·上', '黑暗时代·下', '异卵同生', '二次呼吸', '急性衰竭', '靶向药物', '局部坏死', '苦难摇篮', '怒号光明', '风暴瞭望', '破碎日冕', '淬火尘霾', '惊霆无声', '恶兆湍流', '慈悲灯塔', '离解复合', '反常光谱', '相变临界']
+  const MINI_ACTS = new Set(['act4d0', 'act6d5', 'act7d5', 'act10d5', 'act13d0', 'act15d5', 'act7mini', 'act8mini', 'act9mini', 'act10mini', 'act11mini', 'act12mini', 'act13mini', 'act14mini', 'act15mini', 'act16mini', 'act17mini', 'act18mini', 'act19mini', 'act20mini', 'act21mini'])
+  const STORY_LINES = [['main', '主线', 'Main Story'], ['side', '支线活动', 'Side Stories'], ['mini', '故事集', 'Story Collection'], ['memory', '干员密录', 'Operator Records'], ['rogue', '集成战略', 'Integrated Strategies'], ['other', '其他', 'Others']]
+  let storyPath = []
+  let storyTreeCache = null
+  function storyTree() {
+    if (storyTreeCache) return storyTreeCache
+    const opByCode = new Map()
+    for (const e of corpus.entities) { const m = /^op\.char_\d+_(.+)$/.exec(e.id); if (m) opByCode.set(m[1], e.name) }
+    const lines = new Map(STORY_LINES.map(([key, name, en]) => [key, { key, name, en, subs: new Map() }]))
+    const where = new Map()
+    const put = (line, subKey, subName, st, order) => {
+      const L = lines.get(line)
+      if (!L.subs.has(subKey)) L.subs.set(subKey, { key: subKey, name: subName, order, rows: [] })
+      L.subs.get(subKey).rows.push(st)
+      where.set(st.id, [line, subKey])
+    }
+    for (const st of corpus.stories) {
+      const p = st.id.split('.')
+      const file = st.file || ''
+      if (p[1] === 'obt' && (p[2] === 'main' || p[2] === 'guide')) {
+        const m = /level_(?:main|st|spst|sub)_(\d+)-/.exec(file)
+        const ep = p[2] === 'guide' ? 0 : m ? Number(m[1]) : -1
+        if (ep >= 0) put('main', `ep${ep}`, `第 ${ep} 章 · ${MAIN_EP[ep] || '未命名'}`, st, ep)
+        else put('main', 'etc', '其他', st, 999)
+      } else if (p[1] === 'activities') {
+        put(MINI_ACTS.has(p[2]) ? 'mini' : 'side', st.chapter || p[2], st.chapter || '其他', st, Number((/\d+/.exec(p[2]) || [0])[0]))
+      } else if (p[1] === 'obt' && p[2] === 'memory') {
+        const m = /^story_(.+?)_\d+_\d+/.exec(file)
+        const name = m && opByCode.get(m[1])
+        put('memory', name || 'etc', name || '其他', st, name ? 0 : 1)
+      } else if (p[1] === 'obt' && (p[2] === 'rogue' || p[2] === 'roguelike')) {
+        const theme = (st.title || '').split(' · ')[1] || ''
+        put('rogue', theme || 'etc', theme || '其他', st, 0)
+      } else put('other', 'all', '其他', st, 0)
+    }
+    for (const L of lines.values()) {
+      L.list = [...L.subs.values()].sort((a, b) => a.order - b.order || (L.key === 'memory' ? zh(a.name, b.name) : 0))
+      L.count = L.list.reduce((n, sub) => n + sub.rows.length, 0)
+    }
+    storyTreeCache = { lines: [...lines.values()].filter((L) => L.count), where }
+    return storyTreeCache
+  }
+  const groupRow = (id, name, count, sub) => ({ id, name, group: true, count, sub })
+  function storyRows() {
+    const tree = storyTree()
+    const L = storyPath[0] && tree.lines.find((x) => x.key === storyPath[0])
+    if (!L) return tree.lines.map((x) => groupRow(`sg:${x.key}`, x.name, x.count, `${x.list.length} ${x.key === 'memory' ? '位干员' : x.key === 'main' ? '章' : '组'} · ${x.en}`))
+    if (L.list.length === 1) return L.list[0].rows
+    const sub = storyPath[1] && L.subs.get(storyPath[1])
+    if (!sub) return L.list.map((x) => groupRow(`sg:${L.key}/${x.key}`, x.name, x.rows.length, ''))
+    return sub.rows
+  }
+  function storyCrumbs() {
+    const tree = storyTree()
+    const L = storyPath[0] && tree.lines.find((x) => x.key === storyPath[0])
+    if (!L) return []
+    const out = [L.name]
+    if (storyPath[1] && L.subs.get(storyPath[1])) out.push(L.subs.get(storyPath[1]).name)
+    return out
+  }
+  function storyDrill(gid) {
+    storyPath = gid.slice(3).split('/')
+    fanPage = 0
+    refreshFan()
+  }
+  function storyUp() {
+    const tree = storyTree()
+    const L = tree.lines.find((x) => x.key === storyPath[0])
+    storyPath = storyPath.length > 1 && L && L.list.length > 1 ? storyPath.slice(0, 1) : []
+    fanPage = 0
+    refreshFan()
+  }
+  function refreshFan() {
+    $('star-fan').innerHTML = fanHtml()
+    $('nx-crumbs').innerHTML = crumbsHtml()
+    if (star) { star.sync(); if (noteId) star.setNote(true, noteId) }
+  }
+  const inStory = () => (starNodes()[homeSel] || {}).key === 'story'
+  function fanRows(n) {
+    if (n.key === 'story') return storyRows()
+    let rows = n.rows
+    if (n.key === 'person') {
+      const picked = FAMOUS.map((name) => corpus.byId.get(corpus.aliasToId.get(window.ArkLore.norm(name)))).filter((e) => e && e.type === 'person')
+      rows = [...picked, ...rows.filter((r) => !picked.includes(r))]
+    }
+    if (n.key === 'event') rows = rows.slice().reverse()
+    return rows
+  }
+  function fanMeta(key, row) {
+    const chip = (text, gold) => text ? `<span${gold ? ' class="g"' : ''}>${esc(text)}</span>` : ''
+    if (key === 'person') return chip(row.faction || '无所属') + chip(row.aliases && row.aliases[0])
+    if (key === 'faction') return chip(TYPE[row.type]) + chip(row.summary)
+    if (key === 'concept') return chip(row.summary)
+    if (key === 'event') return chip(dateOf(row.time), true) + chip((row.factions || []).slice(0, 2).join(' / '))
+    if (key === 'story') return chip(row.chapter)
+    if (key === 'meme') return chip(MEME_KIND[row.kind], true) + chip(row.meaning)
+    return ''
+  }
+  function fanHtml() {
+    const n = starNodes()[homeSel]
+    if (!n) return ''
+    const rows = fanRows(n)
+    const per = star && star.capacity ? star.capacity() : 12
+    const pages = Math.max(1, Math.ceil(rows.length / per))
+    fanPage = Math.min(fanPage, pages - 1)
+    const from = fanPage * per
+    const title = (row) => row.name || row.title || row.term
+    return rows.slice(from, from + per).map((row, i) => row.group
+      ? `<button class="nx-item grp" type="button" role="listitem" data-group="${esc(row.id)}" style="--kc:${n.color};--i:${i}">`
+        + `<span class="dot"></span><span class="bd"><b>${esc(row.name)} <i>›</i></b><span class="mt"><span class="g">${fmt(row.count)} 段</span>${row.sub ? `<span>${esc(row.sub)}</span>` : ''}</span></span></button>`
+      : `<button class="nx-item${row.id === noteId ? ' on' : ''}" type="button" role="listitem" data-item="${esc(row.id)}" style="--kc:${n.color};--i:${i}">`
+      + `<span class="dot"></span><span class="bd"><b>${esc(title(row))}</b><span class="mt">${fanMeta(n.key, row)}</span></span></button>`).join('')
+      + `<div class="nx-pager"><button type="button" data-page="-1"${fanPage ? '' : ' disabled'} aria-label="上一组">‹</button>`
+      + `<span><span class="num">${from + 1}–${Math.min(rows.length, from + per)}</span> / ${fmt(rows.length)}</span>`
+      + `<button type="button" data-page="1"${fanPage < pages - 1 ? '' : ' disabled'} aria-label="下一组">›</button>`
+      + `<a href="#cat=${n.key}">列表视图 <em>List</em></a></div>`
+  }
+  function crumbsHtml() {
+    const n = starNodes()[homeSel]
+    if (!n) return ''
+    const note = noteId ? nameOf(noteId) : ''
+    return `<button class="nx-cb-back" type="button" data-back="1" aria-label="返回上一层（Esc）">←</button>`
+      + '<button type="button" data-sat="-1">泰拉档案 <em>Core</em></button><span>/</span>'
+      + `<button type="button" data-sat="${homeSel}" style="color:${n.color}">${esc(n.label)} <em>${esc(n.en)}</em></button>`
+      + (n.key === 'story' ? storyCrumbs().map((c, k) => `<span>/</span><button type="button" data-spath="${k}">${esc(c)}</button>`).join('') : '')
+      + (note ? `<span>/</span><b>${esc(note)}</b>` : '') + '<kbd>Esc</kbd>'
+  }
+  function mountStar() {
+    closeGraph3d()
+    if (star) star.destroy()
+    star = null
+    const box = $('star')
+    if (!box) return
+    const opts = { nodes: starNodes(), sel: homeSel, net: netData() }
+    // 能建 WebGL2 就用 three.js 的真 3D 版；建不出来（老机器、GPU 被拉黑、关了硬件加速）退回 2D 画布版，版式一样
+    const gl = window.ArkStar3D && window.ArkStar3D.supported()
+    try {
+      if (gl) star = window.ArkStar3D.mount(box, opts)
+    } catch (err) {
+      console.warn('3D 星图起不来，改用 2D 版', err)
+      star = null
+    }
+    box.classList.toggle('gl', Boolean(star))
+    try {
+      if (!star && window.ArkNeural) star = window.ArkNeural.mount(box, opts)
+    } catch (err) {
+      console.warn('星图起不来', err)
+      star = null
+    }
+    if (!star) { star = { select() {}, setNote() {}, sync() {}, capacity: () => 12, redraw() {}, destroy() {} }; return }
+    // 容量要等量出舞台高度才知道，重排一次条目
+    if (homeSel >= 0) { $('star-fan').innerHTML = fanHtml(); star.sync() }
+    if (noteId) openItem(noteId)
+  }
+
+  // ---------- 首页详情栏：点条目在右边原地展开 ----------
+  const KIND_TAG = { person: '人物', faction: '势力', concept: '概念', event: '事件', story: '剧情', meme: '梗' }
+  const pchip = (id, label, sub) => {
+    const known = kindOf(id) && kindOf(id) !== 'enemy' && catOf(id)
+    const kc = known ? NX_COLOR[catOf(id)] : '#9da3a0'
+    const body = `${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}`
+    return known ? `<button type="button" class="nx-chip" data-open="${esc(id)}" style="--kc:${kc}">${body}</button>` : `<span class="nx-chip static" style="--kc:${kc}">${body}</span>`
+  }
+  const tagChip = (text) => `<span class="nx-chip static">${esc(text)}</span>`
+  const insight = (title, en, text, tone) => text ? `<article class="nx-insight tone-${tone || 'info'}"><h4>${esc(title)} <em>${esc(en)}</em></h4><p>${esc(text)}</p></article>` : ''
+  const tiles = (list) => `<div class="nx-tiles">${list.map(([v, zh, en], i) => `<div class="nx-tile" style="animation-delay:${200 + i * 70}ms"><strong>${typeof v === 'number' ? fmt(v) : esc(v)}</strong><p>${esc(zh)}<em>${esc(en)}</em></p></div>`).join('')}</div>`
+  const psec = (zh, en, html) => html ? `<section class="nx-sec"><h3>${esc(zh)} <em>${esc(en)}</em></h3>${html}</section>` : ''
+  const evRows = (list, here) => `<ul class="nx-evs">${list.map((ev) => `<li${ev.id === here ? ' class="here"' : ''}><span class="d">${esc(dateOf(ev.time))}</span>${ev.id === here ? `<b>${esc(ev.title)}</b>` : `<button type="button" data-open="${esc(ev.id)}">${esc(ev.title)}</button>`}</li>`).join('')}</ul>`
+  function relChips(id, max) {
+    let rels = []
+    try { rels = R.relationsOf(corpus, id).filter((r) => r.type !== 'inEvent' && r.other !== id).sort((a, b) => b.weight - a.weight) } catch (_) { rels = [] }
+    const seen = new Set()
+    const out = []
+    for (const r of rels) {
+      if (seen.has(r.other)) continue
+      seen.add(r.other)
+      out.push(pchip(r.other, r.label, `${REL[r.type] ? REL[r.type].label : ''}${r.weight > 1 ? ` ×${r.weight}` : ''}`))
+      if (out.length >= max) break
+    }
+    return { html: out.length ? `<div class="nx-chiprow">${out.join('')}</div>` : '', total: new Set(rels.map((r) => r.other)).size }
+  }
+  function panelHtml(id) {
+    const kind = kindOf(id)
+    const cat = catOf(id)
+    const node = starNodes().find((n) => n.key === cat) || { label: '条目', en: 'Entry', color: '#d8d9d6' }
+    let title = nameOf(id)
+    let sub = ''
+    let badge = KIND_TAG[cat] || '条目'
+    let status = ''
+    let tileList = []
+    let body = ''
+    if (kind === 'entity') {
+      const e = corpus.byId.get(id)
+      const related = corpus.events.filter((ev) => ev.entities.includes(id)).sort((a, b) => b.index - a.index)
+      const rel = relChips(id, 14)
+      const members = cat === 'faction' ? corpus.entities.filter((p) => p.type === 'person' && p.faction && (p.faction === e.name || String(p.faction).split(/[-·/]/).includes(e.name))) : []
+      sub = e.aliases && e.aliases.length ? e.aliases.slice(0, 4).join(' · ') : (pickTheme([e.name, e.faction]).en || '')
+      badge = TYPE[e.type] || badge
+      status = [e.faction ? `所属 ${e.faction}` : '', `认知 ${KNOW[e.knowledge] || e.knowledge || '—'}`, e.asOf ? `截至 ${e.asOf}` : ''].filter(Boolean).join(' · ')
+      tileList = [[related.length, '相关事件', 'Events'], [rel.total, '关系', 'Relations'], cat === 'faction' ? [members.length, '成员', 'Members'] : [(e.aliases || []).length, '别名', 'Aliases'], [CONF[e.confidence] || '—', '置信', 'Confidence']]
+      body = insight('概要', 'Summary', e.summary, 'gold')
+        + (e.body && e.body !== e.summary ? insight('设定', 'Profile', e.body, 'info') : '')
+        + (e.source ? insight('出处', 'Source', e.source, 'muted') : '')
+        + psec('关系最紧', 'Closest links', rel.html)
+        + psec('成员', 'Members', members.length ? `<div class="nx-chiprow">${members.slice(0, 24).map((p) => pchip(p.id, p.name)).join('')}${members.length > 24 ? `<span class="nx-chip static more">+${members.length - 24}</span>` : ''}</div>` : '')
+        + psec('最近的事件', 'Timeline', related.length ? evRows(related.slice(0, 8)) : '')
+    } else if (kind === 'event') {
+      const ev = corpus.eventById.get(id)
+      const around = corpus.events.slice(Math.max(0, ev.index - 3), Math.min(corpus.events.length, ev.index + 4))
+      sub = dateOf(ev.time, true)
+      badge = '事件'
+      status = [`泰拉历 ${dateOf(ev.time, true)}`, ev.chapter ? `篇章 ${ev.chapter}` : '', `置信 ${CONF[ev.confidence] || '—'}`].filter(Boolean).join(' · ')
+      tileList = [[ev.entities.length, '涉及条目', 'Entities'], [ev.factions.length, '势力', 'Factions'], [ev.index + 1, '时间线序号', 'Index'], [CONF[ev.confidence] || '—', '置信', 'Confidence']]
+      body = insight('经过', 'Summary', ev.summary && ev.summary !== ev.title ? ev.summary : '', 'gold')
+        + (ev.body && ev.body !== ev.summary ? insight('细节', 'Details', ev.body, 'info') : '')
+        + psec('势力', 'Factions', ev.factions.length ? `<div class="nx-chiprow">${ev.factions.map((f) => { const fid = corpus.aliasToId.get(window.ArkLore.norm(f)); return fid ? pchip(fid, f) : tagChip(f) }).join('')}</div>` : '')
+        + psec('涉及', 'Involved', ev.entities.length ? `<div class="nx-chiprow">${ev.entities.map((eid) => corpus.byId.has(eid) ? pchip(eid, nameOf(eid)) : tagChip(eid)).join('')}</div>` : '')
+        + psec('前后', 'Before & after', evRows(around, id))
+        + (ev.source ? insight('出处', 'Source', ev.source, 'muted') : '')
+    } else if (kind === 'meme') {
+      const m = corpus.memeById.get(id)
+      title = m.term
+      sub = (m.aliases || []).slice(0, 4).join(' · ')
+      badge = MEME_KIND[m.kind] || '梗'
+      status = [`梗 · ${MEME_KIND[m.kind] || m.kind}`, m.freshUntil ? `时效 ${m.freshUntil} 前` : '', `置信 ${CONF[m.confidence] || '—'}`].filter(Boolean).join(' · ')
+      tileList = [[(m.aliases || []).length, '别名', 'Aliases'], [CONF[m.confidence] || '—', '置信', 'Confidence']]
+      body = insight('意思', 'Meaning', m.meaning, 'gold') + insight('怎么用', 'Usage', m.usage, 'info') + insight('别这么用', 'Avoid', m.avoid, 'warn') + insight('来历', 'Origin', m.origin, 'info') + (m.source ? insight('出处', 'Source', m.source, 'muted') : '')
+    } else if (kind === 'story') {
+      const st = corpus.storyById.get(id)
+      const same = corpus.stories.filter((row) => row.chapter && row.chapter === st.chapter)
+      const pos = same.findIndex((row) => row.id === id)
+      title = st.title
+      sub = st.chapter || ''
+      badge = '剧情'
+      status = [st.chapter ? `篇章 ${st.chapter}` : '', st.pending ? '原文未下载' : `${st.lines.length} 句`].filter(Boolean).join(' · ')
+      tileList = [[same.length, '同篇章', 'In chapter'], [pos + 1, '第几段', 'Part'], [st.pending ? '—' : st.lines.length, '台词', 'Lines'], [st.pending ? '索引' : '原文', '内容', 'Content']]
+      const near = same.slice(Math.max(0, pos - 3), pos + 4)
+      body = (st.pending ? insight('原文', 'Text', '网页只带剧情目录；原文要在本机用插件下载后生成带原文的网页才有。', 'muted') : psec('开头几句', 'Opening lines', `<div class="nx-quote">${st.lines.slice(0, 8).map((l) => `<p><b>${esc(l.speaker)}</b>${esc(l.text)}</p>`).join('')}</div>`))
+        + psec('同篇章', 'Chapter', `<ul class="nx-evs">${near.map((row) => `<li${row.id === id ? ' class="here"' : ''}><span class="d">${pad(same.indexOf(row) + 1)}</span>${row.id === id ? `<b>${esc(row.title)}</b>` : `<button type="button" data-open="${esc(row.id)}">${esc(row.title)}</button>`}</li>`).join('')}</ul>`)
+    } else {
+      return `<div class="nx-p-scroll"><header class="nx-p-head"><span class="nx-p-cat">条目</span><button class="nx-x" type="button" data-close-note="1" aria-label="关闭详情">×</button></header><p class="nx-p-sub">没有「${esc(id)}」这一条。</p></div>`
+    }
+    const graphLink = kind === 'entity' || kind === 'event' ? `<button class="nx-btn ghost" type="button" data-graph3d="${esc(id)}">关系图谱 <em>Graph</em></button>` : ''
+    // 干员：技能·模组、语音的入口放在关系图谱、考据对照旁边，点了在这个小面板里原地切到对应页签
+    const opEnt = kind === 'entity' && corpus.byId.get(id)
+    const isOp = Boolean(opEnt && typeof corpus._isOperator === 'function' && corpus._isOperator(opEnt))
+    const toolLinks = (kind === 'entity' ? `<a class="nx-btn ghost" href="${esc(toolHref('compare', id))}">考据对照 <em>Compare</em></a>` : '')
+      + (isOp ? `<button class="nx-btn ghost" type="button" data-full="1" data-tab0="skills">技能·模组 <em>Skills</em></button><button class="nx-btn ghost" type="button" data-full="1" data-tab0="voice">语音 <em>Voice</em></button>` : '')
+    return `<p class="nx-p-float">详情概览 <em>Overview</em> · ${esc(node.label)} <em>${esc(node.en)}</em></p>`
+      + `<div class="nx-p-scroll" style="--kc:${node.color}">`
+      + `<header class="nx-p-head"><span class="nx-p-cat"><i></i>${esc(node.label)}<em>${esc(node.en)}</em></span><button class="nx-x" type="button" data-close-note="1" aria-label="关闭详情（Esc）">×</button></header>`
+      + `<div class="nx-p-title"><h2>${esc(title)}</h2>${sub ? `<p class="nx-p-sub">${esc(sub)}</p>` : ''}</div>`
+      + `<div class="nx-p-status"><span class="nx-badge">${esc(badge)}</span><p>${esc(status)}</p><div class="nx-p-actions">${graphLink}${toolLinks}<button class="nx-btn" type="button" data-full="1">完整条目 <em>Full entry</em> ›</button></div></div>`
+      + (tileList.length ? tiles(tileList) : '')
+      + body + '</div>'
+  }
+  // 关系图谱：在首页舞台上另开一张 3D 星图（中间是这个人，周围是和他有关系的人、势力、事件），Esc 回原来的星图
+  var g3 = null // var：首页第一次渲染可能早于这一行
+  const G3_COLOR = (kind) => kind === 'person' ? NX_COLOR.person : kind === 'event' ? NX_COLOR.event : kind === 'concept' ? NX_COLOR.concept : NX_COLOR.faction
+  // 关系网的干员头像：打开关系网时按需从 PRTS 取（只请求这一种图片，不打包进仓库）；没网、取不到或超时，节点就照旧画成发光源石。
+  // 本机想换图可以在页面加载前设 window.ARK_AVATARS = { 条目id: '图片地址' }
+  const PRTS_AVATAR = (name) => `https://prts.wiki/index.php?title=Special:Redirect/file/${encodeURIComponent(`头像_${name}.png`)}`
+  const avatarOf = (n) => {
+    const m = window.ARK_AVATARS
+    if (m && typeof m === 'object' && typeof m[n.id] === 'string') return m[n.id]
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return ''
+    const e = corpus.byId.get(n.id)
+    const op = e && e.type === 'person' && (/^op\.char_/.test(n.id) || (typeof corpus._isOperator === 'function' && corpus._isOperator(e)))
+    return op && n.label ? PRTS_AVATAR(n.label) : ''
+  }
+  const G3_TYPES = ['member', 'origin', 'event', 'story', 'mention']
+  function g3Ego(id) {
+    const g = relGraph()
+    const node = g.nodes.get(id)
+    if (!node) return null
+    const pick = (from, max, skip) => {
+      const seen = new Set(skip)
+      const out = []
+      for (const row of R.relationsOf(corpus, from, { types: G3_TYPES })) {
+        if (seen.has(row.other) || row.kind === 'event') continue
+        seen.add(row.other)
+        const e = corpus.byId.get(row.other)
+        out.push({ id: row.other, label: row.label, kind: row.kind, group: e && e.type === 'person' ? (e.faction || '无所属') : row.label, rel: (REL[row.type] || {})[row.dir] || (REL[row.type] || {}).label || '' })
+        if (out.length >= max) break
+      }
+      return out
+    }
+    const first = pick(id, 120, [id]) // 全部直接关系（120 只是防卡死的保险）
+    const taken = [id, ...first.map((n) => n.id)]
+    const second = []
+    for (const f of first) for (const n of pick(f.id, 2, taken)) { taken.push(n.id); second.push({ ...n, parent: f.id }) }
+    return { center: { id, label: node.label, kind: node.kind }, first, second }
+  }
+  function g3Head(id) {
+    const wrap = $('star') && $('star').querySelector('.nx-g3')
+    if (!wrap) return
+    const ego = g3Ego(id)
+    wrap.querySelector('.nx-g3-head h3').textContent = labelOf(id)
+    wrap.querySelector('.nx-g3-hint').textContent = `${ego ? ego.first.length : 0} 个直接关系 · 同阵营的挨在一起 · 点别人移过去 · 再点中心看详情`
+    wrap.querySelector('[data-g3close]').innerHTML = g3.trail.length > 1 ? `← ${esc(labelOf(g3.trail[g3.trail.length - 2]))} <em>Esc</em>` : '← 星图 <em>Esc</em>'
+  }
+  function openGraph3d(id) {
+    const box = $('star')
+    if (!box || !window.ArkStar3D || !window.ArkStar3D.mountGraph || !window.ArkStar3D.supported() || !R) return false
+    if (noteId) closeItem()
+    if (g3 && g3.api) { if (g3.trail[g3.trail.length - 1] !== id && g3.api.focus(id)) { g3.trail.push(id); g3Head(id) } return true }
+    const ego = g3Ego(id)
+    if (!ego || !ego.first.length) return false
+    if (g3) g3.api.destroy()
+    let wrap = box.querySelector('.nx-g3')
+    if (!wrap) { wrap = document.createElement('div'); wrap.className = 'nx-g3'; box.appendChild(wrap) }
+    const legend = [['person', '人物'], ['faction', '势力·组织'], ['concept', '概念']]
+    wrap.innerHTML = `<div class="nx-g3-stage"></div>`
+      + `<div class="nx-g3-head nx-glass"><button class="nx-btn ghost" type="button" data-g3close="1"></button><div><p class="nx-g3-kicker">关系网 <em>Relations</em></p><h3></h3><p class="nx-g3-hint"></p></div></div>`
+      + `<div class="nx-g3-legend nx-glass">${legend.map(([k, l]) => `<span style="--kc:${NX_COLOR[k]}"><i></i>${l}</span>`).join('')}<span class="g3ln gold"><b></b>直接关系</span><span class="g3ln blue"><b></b>二级关系</span></div>`
+    box.classList.add('g3-on')
+    g3 = { trail: [id], api: null }
+    g3.api = window.ArkStar3D.mountGraph(wrap.querySelector('.nx-g3-stage'), {
+      center: id, getEgo: g3Ego, colorOf: G3_COLOR, avatarOf,
+      // 点别人：镜头移过去；已经是中心了再点一下：右边弹出详情小面板
+      onPick: (to) => {
+        if (!g3) return
+        if (to === g3.trail[g3.trail.length - 1]) { if (kindOf(to)) { if (noteId === to) closeItem(); else openItem(to) } return }
+        if (noteId) closeItem()
+        if (g3.api.focus(to)) { g3.trail.push(to); g3Head(to) }
+      },
+    })
+    g3Head(id)
+    return true
+  }
+  // Esc / 左上按钮：沿原路退回上一个中心，退到头再回原星图
+  function backGraph3d() {
+    if (!g3) return
+    if (g3.trail.length > 1) { g3.trail.pop(); const to = g3.trail[g3.trail.length - 1]; g3.api.focus(to); g3Head(to) } else closeGraph3d()
+  }
+  function closeGraph3d() {
+    if (!g3) return
+    g3.api.destroy()
+    g3 = null
+    const box = $('star')
+    if (box) { box.classList.remove('g3-on'); box.querySelector('.nx-g3')?.remove() }
+  }
+
+  // 详情栏里看完整条目：不跳整页，就在这个小面板里原地换成全文；顶上「← 概览」或 Esc 退回概览
+  let noteFull = false
+  function fullPanelHtml(id) {
+    const kind = kindOf(id)
+    const cat = catOf(id)
+    const node = starNodes().find((n) => n.key === cat) || { label: '条目', en: 'Entry', color: '#d8d9d6' }
+    const saved = theme
+    theme = themeOf(id, kind)
+    let body = ''
+    if (kind === 'entity') body = entityHtml(corpus.byId.get(id))
+    else if (kind === 'event') body = eventHtml(corpus.eventById.get(id))
+    else if (kind === 'meme') body = memeHtml(corpus.memeById.get(id))
+    else if (kind === 'story') body = storyHtml(corpus.storyById.get(id))
+    theme = saved
+    return `<p class="nx-p-float">完整条目 <em>Full entry</em> · ${esc(node.label)} <em>${esc(node.en)}</em></p>`
+      + `<div class="nx-p-scroll nx-full" style="--kc:${node.color}">`
+      + `<header class="nx-p-head"><button class="nx-btn ghost nx-ov" type="button" data-overview="1">← 概览 <em>Overview</em></button><button class="nx-x" type="button" data-close-note="1" aria-label="关闭详情（Esc）">×</button></header>`
+      + `<div class="nx-full-body">${body.split(back).join('')}</div></div>`
+  }
+  function paintPanel(top) {
+    const panel = $('nx-panel')
+    if (!panel || !noteId) return
+    panel.innerHTML = noteFull ? fullPanelHtml(noteId) : panelHtml(noteId)
+    panel.classList.toggle('full', noteFull)
+    const scroll = panel.querySelector('.nx-p-scroll')
+    if (scroll && top) scroll.scrollTop = 0
+  }
+  function openItem(id, full) {
+    const box = $('star')
+    if (!box || !kindOf(id)) return
+    noteId = id
+    noteFull = Boolean(full)
+    if (noteFull) { tab = 'info'; storyShown = 200 }
+    const panel = $('nx-panel')
+    panel.innerHTML = noteFull ? fullPanelHtml(id) : panelHtml(id)
+    panel.classList.toggle('full', noteFull)
+    const scroll = panel.querySelector('.nx-p-scroll')
+    if (scroll) scroll.scrollTop = 0
+    box.querySelectorAll('.nx-item').forEach((el) => el.classList.toggle('on', el.dataset.item === id))
+    $('nx-crumbs').innerHTML = crumbsHtml()
+    if (star) star.setNote(true, id)
+  }
+  function closeItem() {
+    noteId = ''
+    noteFull = false
+    if ($('nx-panel')) $('nx-panel').classList.remove('full')
+    const box = $('star')
+    if (!box) return
+    box.querySelectorAll('.nx-item.on').forEach((el) => el.classList.remove('on'))
+    $('nx-crumbs').innerHTML = crumbsHtml()
+    if (star) star.setNote(false)
+  }
+  // 「试试」和首页搜索：能认出是哪一条就原地打开（顺带切到它那一类），认不出才去搜索页
+  function tryOpen(q) {
+    const id = corpus.aliasToId.get(window.ArkLore.norm(q)) || (corpus.find(q, 'any', 1).rows[0] || {}).id
+    const cat = id && catOf(id)
+    const at = cat ? starNodes().findIndex((n) => n.key === cat) : -1
+    if (at < 0) return go({ q, cat: '', id: '' })
+    if (cat === 'story') { const w = storyTree().where.get(id); if (w) { const L = storyTree().lines.find((x) => x.key === w[0]); storyPath = L && L.list.length === 1 ? [w[0]] : w.slice() } }
+    if (at !== homeSel || cat === 'story') {
+      const rows = fanRows(starNodes()[at])
+      const per = star && star.capacity ? star.capacity() : 12
+      fanPage = Math.max(0, Math.floor(rows.findIndex((r) => r.id === id) / per))
+      if (at !== homeSel) { const keep = storyPath; pickSat(at, true); storyPath = keep; refreshFan() } else refreshFan()
+    }
+    openItem(id)
+  }
+  // 详情页标题区和图谱中心的小星图；换页时把上一页的停掉
+  let badges = []
+  function mountBadges() {
+    for (const b of badges) b.destroy()
+    badges = []
+    if (!window.ArkStar) return
+    for (const cv of $('detail').querySelectorAll('.band-cv')) {
+      const key = cv.dataset.key || ''
+      let sats = 2
+      for (const ch of key) sats += ch.codePointAt(0)
+      badges.push(window.ArkStar.mountBadge(cv, { key, sats: 2 + (sats % 3) }))
+    }
+    const core = $('graph-core')
+    if (core) badges.push(window.ArkStar.mountBadge(core, { key: core.dataset.key, sats: 0, ring: false }))
+  }
+
+  function pickSat(i, keepPage) {
+    if (i !== homeSel && !keepPage) { fanPage = 0; storyPath = [] }
+    homeSel = i
+    noteId = ''
+    const box = $('star')
+    if (!box) return
+    if (star) star.select(i)
+    $('star-fan').innerHTML = fanHtml()
+    $('nx-crumbs').innerHTML = crumbsHtml()
+    if (star) star.sync()
+  }
+  // 首页舞台里的点击：分类、条目、详情栏里的链接、翻页、试试
+  function onStarClick(event) {
+    const box = $('star')
+    if (!box || !box.contains(event.target)) return false
+    // 全文面板里的条目链接：也在面板里原地换，不跳整页
+    const a = event.target.closest('#nx-panel a[href^="#"]')
+    if (a) {
+      const params = new URLSearchParams(a.getAttribute('href').slice(1))
+      const to = params.get('id')
+      if (!params.get('cat') && !params.get('q') && to && kindOf(to)) { event.preventDefault(); openItem(to, true); return true }
+      if (params.get('cat') === 'graph' && to && openGraph3d(to)) { event.preventDefault(); return true }
+      return false
+    }
+    const b = event.target.closest('button')
+    if (!b) return false
+    if (b.dataset.graph3d) { if (!openGraph3d(b.dataset.graph3d)) location.hash = toolHref('graph', b.dataset.graph3d); return true }
+    if (b.dataset.g3close) { backGraph3d(); return true }
+    if (b.dataset.full) { noteFull = true; tab = b.dataset.tab0 || 'info'; storyShown = 200; paintPanel(true); return true }
+    if (b.dataset.overview) { noteFull = false; paintPanel(true); return true }
+    if (b.closest('#nx-panel') && b.dataset.tab) { tab = b.dataset.tab; paintPanel(false); return true }
+    if (b.closest('#nx-panel') && b.id === 'story-more') { storyShown = Infinity; paintPanel(false); return true }
+    if (b.dataset.item) { if (b.dataset.item === noteId) closeItem(); else openItem(b.dataset.item); return true }
+    if (b.dataset.open) { openItem(b.dataset.open); return true }
+    if (b.dataset.closeNote) { closeItem(); return true }
+    if (b.dataset.group) { if (noteId) closeItem(); storyDrill(b.dataset.group); return true }
+    if (b.dataset.spath != null) { if (noteId) closeItem(); storyPath = storyPath.slice(0, Number(b.dataset.spath) + 1); fanPage = 0; refreshFan(); return true }
+    if (b.dataset.back) { if (noteId) closeItem(); else if (inStory() && storyPath.length) storyUp(); else pickSat(-1); return true }
+    if (b.dataset.page) { fanPage = Math.max(0, fanPage + Number(b.dataset.page)); const keep = noteId; $('star-fan').innerHTML = fanHtml(); star.sync(); if (keep) star.setNote(true, keep); return true }
+    if (b.dataset.try) { tryOpen(b.dataset.try); return true }
+    if (b.dataset.sat != null) {
+      const i = Number(b.dataset.sat)
+      if (i < 0) pickSat(-1)
+      else if (i === homeSel) { if (noteId) closeItem(); else if (storyPath.length) { storyPath = []; fanPage = 0; refreshFan() } }
+      else pickSat(i)
+      return true
+    }
+    return false
   }
 
   function entityHtml(e) {
@@ -351,7 +946,7 @@
     const operator = typeof corpus._isOperator === 'function' && corpus._isOperator(e)
     const tabs = [['info', '概要']]
     if (hasRecord) tabs.push(['records', '档案'])
-    if (operator) tabs.push(['skills', '技能'], ['voice', '语音'])
+    if (operator) tabs.push(['skills', '技能·模组'], ['voice', '语音'])
     if (related.length) tabs.push(['events', `相关事件 ${related.length}`])
     if (!tabs.some(([key]) => key === tab)) tab = 'info'
     let body = ''
@@ -453,13 +1048,17 @@
     const box = $('detail')
     const id = state.id
     const kind = id ? kindOf(id) : null
+    const home = !id && !state.q && !isTool(state.cat)
     document.body.classList.toggle('show-detail', Boolean(kind))
+    document.body.classList.toggle('is-home', home && !state.cat)
     theme = themeOf(id, kind)
-    if (theme.color) box.style.setProperty('--tc', theme.color)
-    else box.style.removeProperty('--tc')
     if (state.cat === 'graph' && !state.q) box.innerHTML = `<div>${graphHtml(id)}</div>`
     else if (state.cat === 'compare' && !state.q) box.innerHTML = `<div>${compareHtml(id)}</div>`
-    else if (!id) box.innerHTML = `<div>${homeHtml()}</div>`
+    else if (!id) {
+      const at = state.cat ? starNodes().findIndex((n) => n.key === state.cat) : -1
+      homeSel = at
+      box.innerHTML = `<div>${homeHtml()}</div>`
+    }
     else if (kind === 'canon') box.innerHTML = `<div>${canonHtml()}</div>`
     else if (kind === 'entity') box.innerHTML = `<div>${entityHtml(corpus.byId.get(id))}</div>`
     else if (kind === 'event') box.innerHTML = `<div>${eventHtml(corpus.eventById.get(id))}</div>`
@@ -469,10 +1068,14 @@
     else box.innerHTML = `<div>${back}<div class="empty"><span class="label">No data</span>没有「${esc(id)}」这一条。</div></div>`
     box.firstElementChild?.classList.add('enter')
     if (state.cat === 'graph' && !state.q) mountGraph()
+    if ($('star')) mountStar()
+    else { closeGraph3d(); if (star) { star.destroy(); star = null } }
+    mountBadges()
     document.title = kind && kind !== 'canon' ? `${nameOf(id)} · 方舟记忆库` : kind === 'canon' ? '泰拉常识 · 方舟记忆库' : '方舟记忆库'
     if (isTool(state.cat) && !state.q) document.title = `${state.cat === 'graph' ? '关系图谱' : '考据对照'}${id ? ` · ${nameOf(id)}` : ''} · 方舟记忆库`
   }
   $('detail').addEventListener('click', (event) => {
+    if (onStarClick(event)) return
     const target = event.target.closest('button')
     if (!target) return
     if (target.dataset.tab) {
@@ -706,21 +1309,52 @@
       const a = nodes[l.s]
       const b = nodes[l.t]
       const width = Math.min(4, 0.8 + Math.log2(1 + l.w) * 0.7).toFixed(2)
-      return `<line class="e e-${l.type}" data-edge="${i}" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke-width="${width}"><title>${esc(`${a.label} · ${l.edges.map((e) => REL[e.type].label).join('、')} · ${b.label}`)}</title></line>`
-        + `<line class="e-hit" data-edge="${i}" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"></line>`
+      // 连线弯一点，和首页星图同一套曲线
+      const mx = (a.x + b.x) / 2 + (b.y - a.y) * 0.12
+      const my = (a.y + b.y) / 2 - (b.x - a.x) * 0.12
+      const d = `M${a.x.toFixed(1)} ${a.y.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`
+      return `<path class="e e-${l.type}" data-edge="${i}" d="${d}" stroke-width="${width}"><title>${esc(`${a.label} · ${l.edges.map((e) => REL[e.type].label).join('、')} · ${b.label}`)}</title></path>`
+        + `<path class="e-hit" data-edge="${i}" d="${d}"></path>`
     }).join('')
     const dots = nodes.map((n, i) => {
       const isCenter = n.id === graphView.center
-      const r = isCenter ? 11 : Math.min(9, 4 + Math.log2(1 + (degree.get(i) || 1)))
+      const r = isCenter ? 22 : Math.min(12, 5 + Math.log2(1 + (degree.get(i) || 1)) * 1.4)
+      // 星图那套：人物是玻璃球，事件是一根小源石尖晶，势力和其他是带一圈轨道的玻璃球；中心点由上面的小星图画
       let shape
-      if (n.kind === 'person') shape = `<circle r="${r.toFixed(1)}"></circle>`
-      else if (n.kind === 'event') shape = `<rect x="${-r * 0.75}" y="${-r * 0.75}" width="${r * 1.5}" height="${r * 1.5}" transform="rotate(45)"></rect>`
-      else shape = `<rect x="${-r}" y="${-r}" width="${r * 2}" height="${r * 2}"></rect>`
+      if (isCenter) shape = `<circle class="hit" r="${r}"></circle>`
+      else if (n.kind === 'person') shape = `<circle class="orb" r="${r.toFixed(1)}"></circle><path class="shine" d="M${(-r * 0.55).toFixed(1)} ${(-r * 0.2).toFixed(1)} A${(r * 0.62).toFixed(1)} ${(r * 0.62).toFixed(1)} 0 0 1 ${(-r * 0.15).toFixed(1)} ${(-r * 0.6).toFixed(1)}"></path>`
+      else if (n.kind === 'event') shape = `<path class="shard" d="M0 ${(-r * 1.3).toFixed(1)} L${(r * 0.55).toFixed(1)} ${(-r * 0.2).toFixed(1)} L${(r * 0.35).toFixed(1)} ${(r * 0.9).toFixed(1)} L${(-r * 0.4).toFixed(1)} ${(r * 0.9).toFixed(1)} L${(-r * 0.6).toFixed(1)} ${(-r * 0.15).toFixed(1)} Z"></path><path class="vein" d="M0 ${(-r * 1.1).toFixed(1)} L${(-r * 0.05).toFixed(1)} ${(r * 0.8).toFixed(1)}"></path>`
+      else shape = `<ellipse class="orbit" rx="${(r * 1.6).toFixed(1)}" ry="${(r * 0.55).toFixed(1)}" transform="rotate(-18)"></ellipse><circle class="orb" r="${r.toFixed(1)}"></circle>`
       const label = n.label.length > 12 ? `${n.label.slice(0, 11)}…` : n.label
       return `<g class="n n-${n.kind}${isCenter ? ' center' : ''}${n.layer === 2 ? ' far' : ''}" data-node="${esc(n.id)}" transform="translate(${n.x.toFixed(1)},${n.y.toFixed(1)})" tabindex="0" role="link" aria-label="${esc(n.label)}">`
         + `${isCenter ? `<circle class="halo" r="${r + 6}"></circle>` : ''}${shape}<text y="${(r + 14).toFixed(0)}">${esc(label)}</text><title>${esc(`${n.label}（${KIND_LABEL[n.kind] || ''}）`)}</title></g>`
     }).join('')
-    svg.innerHTML = `<g class="edges">${lines}</g><g class="nodes">${dots}</g>`
+    // 和中心相连的线上跑一颗小光点，像首页卫星连线
+    const ci = nodes.findIndex((n) => n.id === graphView.center)
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const runners = still ? '' : links.map((l, i) => ({ l, i })).filter(({ l }) => l.s === ci || l.t === ci).slice(0, 14).map(({ l, i }) => {
+      const a = nodes[l.t === ci ? l.s : l.t]
+      const b = nodes[ci]
+      const mx = (a.x + b.x) / 2 + (b.y - a.y) * 0.12
+      const my = (a.y + b.y) / 2 - (b.x - a.x) * 0.12
+      return `<ellipse class="runner" rx="5" ry="1.8"><animateMotion dur="${(2.4 + (i % 5) * 0.5).toFixed(1)}s" repeatCount="indefinite" rotate="auto" path="M${a.x.toFixed(1)} ${a.y.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}"></animateMotion></ellipse>`
+    }).join('')
+    const defs = '<defs><radialGradient id="g-orb" cx="35%" cy="30%" r="75%"><stop offset="0" class="s0"></stop><stop offset=".65" class="s1"></stop><stop offset="1" class="s2"></stop></radialGradient>'
+      + '<linearGradient id="g-shard" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="k0"></stop><stop offset="1" class="k1"></stop></linearGradient></defs>'
+    svg.innerHTML = `${defs}<g class="edges">${lines}</g><g class="runners">${runners}</g><g class="nodes">${dots}</g>`
+    // 中心点：一块按名字生成的源石，叠在 SVG 下面
+    const box = svg.parentElement
+    box.querySelector('.graph-core')?.remove()
+    const dot = svg.querySelector('.n.center .halo')
+    if (ci >= 0 && dot) {
+      const size = 160
+      const at = dot.getBoundingClientRect()
+      const base = box.getBoundingClientRect()
+      const x = at.left + at.width / 2 - base.left
+      const y = at.top + at.height / 2 - base.top
+      box.insertAdjacentHTML('afterbegin', `<canvas class="graph-core" id="graph-core" data-key="${esc(nodes[ci].label)}" style="left:${(x - size / 2).toFixed(0)}px;top:${(y - size * 0.62).toFixed(0)}px;width:${size}px;height:${size}px"></canvas>`)
+    }
+    mountBadges()
     graphView.links = links
   }
 
@@ -850,6 +1484,12 @@
     })
   })
   $('detail').addEventListener('submit', (event) => {
+    if (event.target.id === 'nx-ask') {
+      event.preventDefault()
+      const q = $('nx-q').value.trim()
+      if (q) tryOpen(q)
+      return
+    }
     if (event.target.id !== 'topic-form') return
     event.preventDefault()
     go({ topic: $('topic').value.trim() })
@@ -903,6 +1543,9 @@
     syncTheme()
   })
   syncTheme()
+  // 首页以外的星空背景；切主题时背景、星图、小源石都重画一下
+  const ambient = window.ArkStar && $('ambient') ? window.ArkStar.mountAmbient($('ambient')) : null
+  $('theme').addEventListener('click', () => { if (ambient) ambient.redraw(); if (star) star.redraw(); for (const b of badges) b.redraw() })
 
   const s = corpus.stats()
   $('foot-stats').textContent = `ENTITIES ${s.entities} / EVENTS ${s.events} / STORIES ${s.stories} / MEMES ${s.memes}${TEXT ? ' / LOCAL TEXT' : ' / INDEX ONLY'}`

@@ -69,12 +69,15 @@ export async function fetchGameFile(path, { bases = GAMEDATA_BASES, as = 'text',
   throw lastError ?? new Error('没有可用的下载地址')
 }
 
-/** handbook_info_table → { 'op.<charId>': { name, sections, source } }，只取 wanted 里的干员。 */
-export function recordsFromHandbook(table, wanted) {
+/**
+ * handbook_info_table → { 'op.<charId>': { name, sections, source } }，只取 wanted 里的干员。
+ * 手写条目（如 amiya）的 id 不是 charId，靠 charIds（text-index.json 里的 实体id → charId）对上。
+ */
+export function recordsFromHandbook(table, wanted, charIds = {}) {
   const dict = table?.handbookDict ?? {}
   const out = {}
   for (const id of wanted) {
-    const entry = dict[String(id).replace(/^op\./, '')]
+    const entry = dict[charIds?.[id] ?? String(id).replace(/^op\./, '')]
     if (!entry) continue
     const sections = []
     for (const block of entry.storyTextAudio ?? []) {
@@ -196,7 +199,7 @@ export async function downloadText({ corpus, stateDir, limit = Infinity, deadlin
   if (pendingRecords.length && Date.now() < deadline) {
     try {
       const table = await fetchGameFile('excel/handbook_info_table.json', { bases, as: 'json', timeoutMs: 120000 })
-      const fresh = recordsFromHandbook(table, pendingRecords)
+      const fresh = recordsFromHandbook(table, pendingRecords, corpus.recordCharIds)
       Object.assign(cache.records, fresh)
       writeJson(join(dir, 'records.json'), cache.records)
       result.records = corpus.addRecords(fresh)
