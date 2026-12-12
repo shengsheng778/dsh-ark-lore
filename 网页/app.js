@@ -739,12 +739,13 @@
       for (const row of R.relationsOf(corpus, from, { types: G3_TYPES })) {
         if (seen.has(row.other) || row.kind === 'event') continue
         seen.add(row.other)
-        out.push({ id: row.other, label: row.label, kind: row.kind, rel: (REL[row.type] || {})[row.dir] || (REL[row.type] || {}).label || '' })
+        const e = corpus.byId.get(row.other)
+        out.push({ id: row.other, label: row.label, kind: row.kind, group: e && e.type === 'person' ? (e.faction || '无所属') : row.label, rel: (REL[row.type] || {})[row.dir] || (REL[row.type] || {}).label || '' })
         if (out.length >= max) break
       }
       return out
     }
-    const first = pick(id, 8, [id])
+    const first = pick(id, 120, [id]) // 全部直接关系（120 只是防卡死的保险）
     const taken = [id, ...first.map((n) => n.id)]
     const second = []
     for (const f of first) for (const n of pick(f.id, 2, taken)) { taken.push(n.id); second.push({ ...n, parent: f.id }) }
@@ -755,7 +756,7 @@
     if (!wrap) return
     const ego = g3Ego(id)
     wrap.querySelector('.nx-g3-head h3').textContent = labelOf(id)
-    wrap.querySelector('.nx-g3-hint').textContent = `${ego ? ego.first.length : 0} 个直接关系 · 点别人移过去 · 再点中心看详情 · 拖动旋转`
+    wrap.querySelector('.nx-g3-hint').textContent = `${ego ? ego.first.length : 0} 个直接关系 · 同阵营的挨在一起 · 点别人移过去 · 再点中心看详情`
     wrap.querySelector('[data-g3close]').innerHTML = g3.trail.length > 1 ? `← ${esc(labelOf(g3.trail[g3.trail.length - 2]))} <em>Esc</em>` : '← 星图 <em>Esc</em>'
   }
   function openGraph3d(id) {

@@ -1270,7 +1270,7 @@ function mountGraph(box, opts) {
   const glowTex = glowTexture([255, 255, 255], 5)
 
   // 连线：一条动态 LineSegments，每帧按节点当前位置重写
-  const MAXE = 64
+  const MAXE = 400
   const lpos = new Float32Array(MAXE * 6)
   const lcol = new Float32Array(MAXE * 6)
   const lg = new THREE.BufferGeometry()
@@ -1328,6 +1328,8 @@ function mountGraph(box, opts) {
     return m
   }
   const edgeTags = []
+  let many = false
+  let hoverId = ''
   function focus(id) {
     const ego = getEgo(id)
     if (!ego) return false
@@ -1341,34 +1343,54 @@ function mountGraph(box, opts) {
     c.t.set(0, 0, 0); c.to = 1; c.role = 'center'
     // 新中心原来在哪，新布局就整体从那个方向「长」出来：还不在图上的节点从中心位置起步
     const fresh = (m) => { if (m.o < 0.02) m.p.copy(c.p) }
-    const ring = ego.first.slice(0, 8)
-    const R1 = 3.3
+    // 全部直接关系都上图，按阵营成簇：每簇占一段扇面（人多的簇扇面宽），离中心远近、前后高度各不相同，
+    // 整体铺在一个略有起伏的平面上，正面看得清；簇里的人按葵花籽排列挤在一起
+    const first = ego.first
+    const groups = []
+    for (const n of first) { const k = n.group || n.id; let g = groups.find((x) => x.k === k); if (!g) { g = { k, list: [] }; groups.push(g) } g.list.push(n) }
+    groups.sort((x, y) => y.list.length - x.list.length)
+    const ring = groups.flatMap((g) => g.list)
+    const weightOf = (g) => Math.sqrt(g.list.length) + 0.6
+    const total = groups.reduce((t, g) => t + weightOf(g), 0)
     const dirs = new Map()
-    ring.forEach((n, i) => {
-      const a = (i / ring.length) * Math.PI * 2 + 0.35
-      const y = Math.sin(i * 2.3) * 0.9
-      const d = new THREE.Vector3(Math.cos(a), y / R1, Math.sin(a) * 0.85).normalize()
-      const m = nodeFor(n)
-      fresh(m)
-      m.t.copy(d).multiplyScalar(R1); m.to = 1; m.role = 'first'
-      dirs.set(n.id, d)
+    let acc = 0
+    groups.forEach((g, gi) => {
+      const w = weightOf(g)
+      const a = ((acc + w / 2) / total) * Math.PI * 2 + 0.35
+      acc += w
+      const R = 3 + (gi % 3) * 1.35 + Math.sqrt(g.list.length) * 0.35
+      const cz = Math.sin(gi * 1.7) * 0.9
+      const c0 = new THREE.Vector3(Math.cos(a) * R * 1.15, Math.sin(a) * R * 0.72, cz)
+      const step = g.list.length > 1 ? 0.62 : 0
+      g.list.forEach((n, j) => {
+        const r = step * Math.sqrt(j + 0.5)
+        const th = j * 2.39996 + a
+        const m = nodeFor(n)
+        fresh(m)
+        m.t.set(c0.x + Math.cos(th) * r, c0.y + Math.sin(th) * r * 0.8, c0.z + Math.sin(j * 1.3) * 0.25)
+        m.to = 1; m.role = 'first'; m.group = gi
+        dirs.set(n.id, m.t.clone().normalize())
+      })
     })
-    const second = ego.second.filter((n) => dirs.has(n.parent) && !dirs.has(n.id) && n.id !== id)
+    const R1 = 3.3
+    // 直接关系多了，二级关系就不画，免得糊成一团
+    const second = first.length > 16 ? [] : ego.second.filter((n) => dirs.has(n.parent) && !dirs.has(n.id) && n.id !== id)
     const per = new Map()
     for (const n of second) {
       const k = per.get(n.parent) || 0
       if (k >= 2) continue
       per.set(n.parent, k + 1)
       const d = dirs.get(n.parent)
-      const side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize().multiplyScalar(k ? -1 : 1)
+      const side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 0, 1)).normalize().multiplyScalar(k ? -1 : 1)
       const m = nodeFor(n)
       fresh(m)
-      m.t.copy(d).multiplyScalar(R1 + 2.1).addScaledVector(side, 1.1).add(new THREE.Vector3(0, k ? -0.5 : 0.5, 0)); m.to = 1; m.role = 'second'
+      m.t.copy(nodes.get(n.parent).t).addScaledVector(d, 2).addScaledVector(side, 0.9).add(new THREE.Vector3(0, 0, k ? -0.4 : 0.4)); m.to = 1; m.role = 'second'
     }
     edges = [
       ...ring.map((n) => ({ a: id, b: n.id, rel: n.rel, lvl: 1 })),
       ...second.filter((n) => nodes.get(n.id) && nodes.get(n.id).role === 'second').map((n) => ({ a: n.parent, b: n.id, rel: n.rel, lvl: 2 })),
     ].slice(0, MAXE)
+    many = ring.length > 14
     // 关系名标签
     edgeTags.forEach((t) => t.remove())
     edgeTags.length = 0
@@ -1383,7 +1405,7 @@ function mountGraph(box, opts) {
     return true
   }
 
-  const view = { yaw: 0.35, pitch: -0.32, zoom: 1, idle: 0, shift: new THREE.Vector3() }
+  const view = { yaw: 0.12, pitch: -0.1, zoom: 1, idle: 0, shift: new THREE.Vector3() }
   let drag = null
   const cv = renderer.domElement
   const onDown = (ev) => { drag = { x: ev.clientX, y: ev.clientY, yaw: view.yaw, pitch: view.pitch }; box.classList.add('dragging') }
@@ -1401,6 +1423,9 @@ function mountGraph(box, opts) {
   window.addEventListener('pointerup', onUp)
   cv.addEventListener('wheel', onWheel, { passive: false })
   layer.addEventListener('click', onClick)
+  const onOver = (ev) => { const b = ev.target.closest('[data-g3node]'); hoverId = b ? b.dataset.g3node : '' }
+  layer.addEventListener('mouseover', onOver)
+  layer.addEventListener('mouseout', () => { hoverId = '' })
 
   const tmp = new THREE.Vector3()
   const tmp2 = new THREE.Vector3()
@@ -1472,7 +1497,9 @@ function mountGraph(box, opts) {
         const mx = sa.x + (sb.x - sa.x) * (e.lvl === 1 ? 0.55 : 0.5)
         const my = sa.y + (sb.y - sa.y) * (e.lvl === 1 ? 0.55 : 0.5)
         tag.style.transform = `translate3d(${mx.toFixed(1)}px,${my.toFixed(1)}px,0) translate(-50%,-50%) rotate(${ang.toFixed(3)}rad) translateY(-8px)`
-        tag.style.opacity = String(o * (e.lvl === 1 ? 0.95 : 0.6))
+        // 关系多时只在悬停那个人时显示连线上的字
+        const show = !many || hoverId === e.a || hoverId === e.b
+        tag.style.opacity = String(show ? o * (e.lvl === 1 ? 0.95 : 0.6) : 0)
       }
     })
     for (let i = n * 6; i < MAXE * 6; i++) { lpos[i] = 0; lcol[i] = 0 }
