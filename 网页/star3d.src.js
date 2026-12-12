@@ -372,6 +372,15 @@ const SAT_BOX = 160 // .nx-sat 按钮的 CSS 边长，实际大小靠 scale
  * orb：源石中心和尺寸 s（晶体约高 0.5s）；sat[i]：玻璃泡中心、尺寸 s（泡半径 0.34s）、透明度、卡片透明度、纵深 z（-1 远 … 1 近）；
  * net：条目网的中心和半径；fan：条目列。
  */
+// 总览时六颗原石不排成规整的一圈：每颗自己偏一点角度、远近不一样、前后也错开（z>0 在前、更大）
+const SCATTER = {
+  person: { da: 12, k: 0.8, z: -0.55 },
+  event: { da: -8, k: 1.08, z: 0.75 },
+  concept: { da: 12, k: 0.72, z: -0.35 },
+  faction: { da: 6, k: 0.8, z: 0.45 },
+  meme: { da: 12, k: 0.76, z: -0.85 },
+  story: { da: -6, k: 0.95, z: 0.25 },
+}
 function plan(L, t) {
   const W = L.w
   const H = L.h
@@ -388,9 +397,11 @@ function plan(L, t) {
     out.orb = { x: cx, y: cy, s }
     out.net = { rx, ry }
     L.nodes.forEach((m, i) => {
-      const a = (m.angle + swim * 6 * Math.sin(t * 0.17 + i * 1.7)) * Math.PI / 180
-      const k = 1 + swim * 0.04 * Math.sin(t * 0.23 + i)
-      out.sat[i] = { x: cx + Math.cos(a) * rx * k, y: cy + Math.sin(a) * ry * k + swim * 8 * Math.sin(t * 0.9 + i * 2.1), s: narrow ? 66 : clamp(W * 0.075, 92, 122), o: 1, lo: 1, z: Math.sin(a) }
+      const sc = SCATTER[m.key] || { da: 0, k: 1, z: 0 }
+      const a = (m.angle + sc.da + swim * 6 * Math.sin(t * 0.17 + i * 1.7)) * Math.PI / 180
+      const k = sc.k * (1 + swim * 0.04 * Math.sin(t * 0.23 + i))
+      const base = narrow ? 66 : clamp(W * 0.075, 92, 122)
+      out.sat[i] = { x: cx + Math.cos(a) * rx * k, y: Math.min(H * 0.66, cy + Math.sin(a) * ry * k) + swim * 8 * Math.sin(t * 0.9 + i * 2.1), s: base * (1 + 0.16 * sc.z), o: 1, lo: 1, z: clamp(Math.sin(a) * 0.5 + sc.z * 0.8, -1, 1) }
     })
     return out
   }
@@ -945,6 +956,10 @@ function mount(box, opts) {
     rig.updateMatrixWorld(true)
 
     // 分类的点击区和卡片跟着 3D 投影走
+    const dockEl = box.querySelector('.nx-dock')
+    const boxTop = dockEl ? box.getBoundingClientRect().top : 0
+    const dockY = dockEl ? dockEl.getBoundingClientRect().top - boxTop : L.h
+    const dockTop = () => dockY
     sats.forEach((s, i) => {
       s.g.getWorldPosition(tmp)
       const sc = toScreen(tmp)
@@ -961,12 +976,34 @@ function mount(box, opts) {
       if (!lab) return
       const lz = L.lab[i] || { w: 140, h: 70 }
       const lo = clamp(S.sat[i].lo.x, 0, 1)
-      const lx = hubMode ? sc.x - lz.w / 2 : sc.x + S2 * 0.5 + 8
-      const ly = hubMode ? sc.y + S2 * 0.4 : sc.y - lz.h / 2
+      let lx = hubMode ? sc.x - lz.w / 2 : sc.x + S2 * 0.5 + 8
+      let ly = hubMode ? sc.y + S2 * 0.4 : sc.y - lz.h / 2
+      if (hubMode) {
+        // 卡片别压到底下的搜索栏，也别出画；放不下就翻到原石上方
+        const floor = dockTop() - lz.h - 10
+        if (ly > floor) {
+          // 下面放不下：挪到原石侧边（右边放不下就放左边）
+          lx = sc.x + S2 * 0.42 + 6
+          if (lx + lz.w > L.w - 8) lx = sc.x - S2 * 0.42 - 6 - lz.w
+          ly = Math.min(floor, sc.y - lz.h / 2)
+        }
+        lx = clamp(lx, 8, L.w - lz.w - 8)
+        ly = Math.max(8, ly)
+        // 和前面已经放好的卡片撞了就往上下让开
+        for (let k = 0; k < i; k++) {
+          const o = sats[k].label
+          if (!o || !o.hub) continue
+          if (lx < o.x + o.w + 6 && lx + lz.w + 6 > o.x && ly < o.y + o.h + 6 && ly + lz.h + 6 > o.y) {
+            const up = o.y - lz.h - 6
+            const down = o.y + o.h + 6
+            ly = down <= floor ? down : up
+          }
+        }
+      }
       lab.style.transform = `translate3d(${lx.toFixed(1)}px,${ly.toFixed(1)}px,0)`
       lab.style.opacity = lo
       lab.style.pointerEvents = lo > 0.3 ? '' : 'none'
-      s.label = { x: lx, y: ly, w: lz.w, h: lz.h }
+      s.label = { x: lx, y: ly, w: lz.w, h: lz.h, hub: hubMode }
     })
 
     // 源石 → 分类的丝（rig 坐标里算，转场景时跟着一起转）
