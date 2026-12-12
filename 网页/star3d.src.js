@@ -187,7 +187,7 @@ function gemGeometry(rnd, h, r) {
 function pureGem(rnd, size) {
   const group = new THREE.Group()
   const mat = new THREE.MeshPhysicalMaterial({
-    color: '#FF9440', emissive: new THREE.Color('#FF5A1F'), emissiveIntensity: 1, roughness: 0.14, metalness: 0,
+    color: '#FFB46A', emissive: new THREE.Color('#FF7A2E'), emissiveIntensity: 2.2, roughness: 0.14, metalness: 0,
     clearcoat: 1, clearcoatRoughness: 0.05, ior: 1.7, envMapIntensity: 2.2, flatShading: true,
   })
   const veinMat = new THREE.LineBasicMaterial({ color: new THREE.Color('#FFD08A').multiplyScalar(1.6), transparent: true, opacity: 0.95, toneMapped: false })
@@ -205,8 +205,10 @@ function pureGem(rnd, size) {
     group.add(mesh, lines)
   }
   // 晶体中心一团热光，让它从里往外亮
-  const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture([255, 170, 90], 5), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55, fog: false }))
-  core.scale.setScalar(size * 2.2)
+  // 精灵是透明物体，不进透射图：关掉深度测试、最后画，直接叠在玻璃前面，像光从玻璃里透出来
+  const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture([255, 186, 110], 4), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0.55, fog: false }))
+  core.renderOrder = 20
+  core.scale.setScalar(size * 3.4)
   group.add(core)
   group.userData.veinMat = veinMat
   group.userData.mat = mat
@@ -532,8 +534,8 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
     // 清漆层会把主光反成一个圆亮点，再被辉光放大成一块圆盘：关掉，反光只留环境柔光板那几条
     clearcoat: 0,
     specularIntensity: 0.15,
-    attenuationColor: new THREE.Color('#CFE0FF'),
-    attenuationDistance: 4,
+    attenuationColor: new THREE.Color('#DDE8FF'),
+    attenuationDistance: 7,
     dispersion: 1.0,
     envMapIntensity: 0.6,
   })
@@ -599,9 +601,9 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
     const base = satAng[ci]
     const tint = NET_TINT[ci % NET_TINT.length]
     rows.forEach((row, k) => {
-      const a = base + gauss(nr) * 0.55
-      const rr = ORBIT * (0.95 + Math.pow(nr(), 0.8) * 1.25)
-      const y = gauss(nr) * 1.5 + Math.sin(a) * rr * Math.sin(TILT)
+      const a = base + gauss(nr) * 0.26
+      const rr = ORBIT * (1.02 + Math.abs(gauss(nr)) * 0.38)
+      const y = gauss(nr) * 0.7 + Math.sin(a) * rr * Math.sin(TILT)
       const p = new THREE.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr * Math.cos(TILT))
       const big = k < 6 ? 2.2 : 1.1 + nr() * 0.9
       const pt = { p, ci, c: tint.map((x) => x * (0.8 + nr() * 0.5)), s: big, delay: 1.0 + p.length() * 0.12 + nr() * 0.35 }
@@ -628,14 +630,15 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
       best.push([d, j])
     }
     best.sort((x, y) => x[0] - y[0])
-    for (const [, j] of best.slice(0, 2)) addEdge(i, j)
+    // 只连够近的：远的不牵线，免得变成整屏的「神经网络」（13.6 不学）
+    for (const [d, j] of best.slice(0, 2)) if (d < (ORBIT * 0.22) ** 2) addEdge(i, j)
   }
   // 跨簇：真实关系，限量免得糊成一团
   // 只连离得不远的（相邻两簇之间），长线会横穿源石糊成一束
   let cross = 0
-  const near = (i, j) => netPts[i].p.distanceTo(netPts[j].p) < ORBIT * 1.1
+  const near = (i, j) => netPts[i].p.distanceTo(netPts[j].p) < ORBIT * 0.7
   nodes.forEach((n) => (n.rows || []).forEach((row) => {
-    if (cross > 90) return
+    if (cross > 24) return
     const i = netIdx.get(row.id)
     if (i == null) return
     for (const id of row.entities || []) { const j = netIdx.get(id); if (j != null && near(i, j)) { addEdge(i, j); cross++ } }
@@ -660,7 +663,7 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
     const A = netPts[i]
     const B = netPts[j]
     const same = A.ci === B.ci
-    const k = same ? 0.14 : 0.07
+    const k = same ? 0.11 : 0.05
     lgPos.push(A.p.x, A.p.y, A.p.z, B.p.x, B.p.y, B.p.z)
     lgTint.push(...A.c.map((x) => x * k), ...B.c.map((x) => x * k))
     lgDelay.push(A.delay + 0.2, B.delay + 0.2)
@@ -859,7 +862,10 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
 
   // ---------- 镜头：围着 target 的球坐标；off 是画面横向偏移（像素，正数让场景往左挪）。层级切换时镜头不动 ----------
   const fresh = !lastRig
-  const rig = lastRig ? { ...lastRig, target: lastRig.target.clone() } : { target: new THREE.Vector3(0, 0.15, 0), dist: 17, az: 0.9, el: 0.62, off: 0, fov: 35 }
+  const rig = lastRig ? { ...lastRig, target: lastRig.target.clone() } : { target: new THREE.Vector3(0, 0.15, 0), dist: 17, az: 0.9, el: 0.62, off: 0, fov: 35, zoom: 1 }
+  if (!(rig.zoom > 0)) rig.zoom = 1
+  // 实际用的缩放：总览跟着 rig.zoom 走，聚焦层回到 1（0.35s 左右收拢，不跳）
+  let zoomNow = sel >= 0 ? 1 : rig.zoom
   let W = 0
   let H = 0
   const compact = () => W < 720
@@ -868,7 +874,8 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
     return new THREE.Vector3(r.target.x + r.dist * c * Math.cos(r.az), r.target.y + r.dist * Math.sin(r.el), r.target.z + r.dist * c * Math.sin(r.az))
   }
   function applyRig() {
-    rig.dist = compact() ? 20 : 17
+    // zoom：总览里滚轮/双指缩放的倍数（只乘在距离上，聚焦层按 1 算，层级切换镜头不动）
+    rig.dist = (compact() ? 20 : 17) * zoomNow
     rig.off = compact() ? 0 : -W * 0.12
     camera.position.copy(camPos(rig))
     camera.lookAt(rig.target)
@@ -923,8 +930,36 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
     if (!hits[0]) return null
     return hits[0].object.userData.sat !== undefined ? hits[0].object.userData : { core: true }
   }
-  const onDown = (ev) => { down = { x: ev.clientX, y: ev.clientY, moved: 0 }; spin = 0; tilt = 0; cv.setPointerCapture(ev.pointerId); touch() }
+  // 双指：记下每根手指，两根时按间距缩放
+  const fingers = new Map()
+  let pinch = 0
+  const ZOOM_MIN = 0.72
+  const ZOOM_MAX = 1.6
+  function zoomBy(k) {
+    if (sel >= 0) return false
+    const z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, rig.zoom * k))
+    if (z === rig.zoom) return false
+    rig.zoom = z
+    touch()
+    if (still || MANUAL) render()
+    return true
+  }
+  const gap = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y) }
+  const onDown = (ev) => {
+    if (ev.pointerType === 'touch') fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY })
+    if (fingers.size === 2) { pinch = gap(); if (down) down.moved = 99; return }
+    down = { x: ev.clientX, y: ev.clientY, moved: 0 }; spin = 0; tilt = 0; cv.setPointerCapture(ev.pointerId); touch()
+  }
   const onMove = (ev) => {
+    if (fingers.has(ev.pointerId)) fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY })
+    if (fingers.size === 2) {
+      const g = gap()
+      if (pinch > 0 && g > 0) zoomBy(pinch / g)
+      pinch = g
+      spin = 0
+      tilt = 0
+      return
+    }
     if (!down) {
       const hit = pickAt(ev)
       cv.style.cursor = hit ? 'pointer' : sel >= 0 ? 'default' : 'grab'
@@ -952,6 +987,8 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
     if (still) render()
   }
   const onUp = (ev) => {
+    fingers.delete(ev.pointerId)
+    if (fingers.size < 2) pinch = 0
     if (down && down.moved < 4) {
       const hit = pickAt(ev)
       if (hit && hit.sat !== undefined && onPick) onPick(hit.sat)
@@ -970,6 +1007,12 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
   cv.addEventListener('pointerup', onUp)
   cv.addEventListener('pointercancel', onUp)
   cv.addEventListener('pointerleave', onLeave)
+  // 滚轮/触控板捏合：只在总览层接管（聚焦层照常滚页面）
+  cv.addEventListener('wheel', (ev) => {
+    if (sel >= 0) return
+    const dy = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaY
+    if (zoomBy(Math.exp(dy * (ev.ctrlKey ? 0.01 : 0.0015)))) ev.preventDefault()
+  }, { passive: false })
   // 标签是 button[data-sat]，点击由网页那边统一处理（app.js 里 #detail 的点击）
   cv.style.cursor = 'grab'
   cv.style.touchAction = 'pan-y'
@@ -991,8 +1034,8 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
     const slot = (i) => (i === sel ? mid : others.indexOf(i) < mid ? others.indexOf(i) : others.indexOf(i) + 1)
     // 右边要留给条目列和详情栏，源石和卫星列整体往左收
     const step = Math.min(H * 0.13, (H - 160) / N)
-    const cx = Math.max(90, W * 0.07)
-    return { core: [cx, H * 0.5], sat: (i) => [cx + Math.max(130, W * 0.1), H * 0.5 + (slot(i) - mid) * step] }
+    const cx = Math.max(150, W * 0.105)
+    return { core: [cx, H * 0.5], sat: (i) => [cx + Math.max(150, W * 0.115), H * 0.5 + (slot(i) - mid) * step] }
   }
 
   // ---------- 每帧 ----------
@@ -1040,6 +1083,9 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
       }
       rig.az += Math.min(0.1, rawDt) * 0.03 * ramp
     }
+    const zGoal = sel >= 0 ? 1 : rig.zoom
+    zoomNow = still ? zGoal : zoomNow + (zGoal - zoomNow) * (1 - Math.exp(-rawDt * 10))
+    if (Math.abs(zGoal - zoomNow) < 1e-4) zoomNow = zGoal
     applyRig()
 
     // ---- 层级布局（弹簧） ----
@@ -1051,7 +1097,7 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
     // 源石：总览在原点；聚焦时缩到 40% 退到左边
     const coreGoal = lay ? worldAt(lay.core[0], lay.core[1], depth * 1.15, tmp) : tmp.set(0, 0, 0)
     // 入场：源石从 35% 弹起（前 0.15s 很快）
-    const coreGoalSize = (lay ? 0.45 : CORE_K) * (eT < 0.15 ? 0.35 + 0.65 * (eT / 0.15) : 1)
+    const coreGoalSize = (lay ? 0.52 : CORE_K) * (eT < 0.15 ? 0.35 + 0.65 * (eT / 0.15) : 1)
     if (still) { coreSpring.snap(coreGoal); coreSize.snap(coreGoalSize) } else { coreSpring.step(coreGoal, K, dt); coreSize.step(coreGoalSize, eT < 1 ? 160 : 40, dt) }
     coreRig.position.copy(coreSpring.p)
     coreRig.scale.setScalar(Math.max(0.05, coreSize.x))
@@ -1087,17 +1133,18 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
     }
     fire.position.copy(hots[0].m.position)
     const haloB = 1 + (still ? 0 : 0.08) * Math.sin((t / 5.5) * Math.PI * 2)
-    const back = 1 - 0.55 * f // 聚焦时源石变成远处的光源
+    const back = 1 - 0.15 * f // 聚焦时源石缩小退到左边，但仍是画面里最亮的光源
     const surge = breath * (1 + click) * (1 + 0.6 * dis)
     fire.intensity = 6 * surge * fireIn * back
     for (const v of veins) v.mat.color.copy(ACCENT).multiplyScalar(core.userData.glow * 0.45 * breath * (1 + click) * (1 + (v.amp - 1) * (v.e || 0)) * (0.25 + 0.75 * fireIn) * back)
     hots.forEach((h, k) => h.m.material.color.copy(ACCENT_HOT).multiplyScalar((k === 0 ? 2.6 : 1.8) * surge * fireIn * back))
     haloIn.scale.setScalar(5.6 * haloB * (1 + 0.45 * f))
     haloOut.scale.setScalar(8.5 * haloB * (1 + 0.45 * f))
-    haloIn.material.opacity = 0.12 * fireIn * (1 - 0.3 * f) * (1 + 1.3 * to)
-    haloOut.material.opacity = 0.06 * fireIn * (1 - 0.3 * f) * (1 + 1.3 * to)
-    haloMist.scale.setScalar(13 * haloB * (1 + 0.3 * f))
-    haloMist.material.opacity = 0.1 * fireIn * (1 - 0.35 * f) * (1 + 0.8 * to)
+    // 聚焦层源石缩到 0.52，光晕按比例提亮，让它在左边仍是一团发光的源头（参考 s14）
+    haloIn.material.opacity = Math.min(0.35, 0.12 * fireIn * (1 + 1.6 * f) * (1 + 1.3 * to))
+    haloOut.material.opacity = 0.06 * fireIn * (1 + 1.8 * f) * (1 + 1.3 * to)
+    haloMist.scale.setScalar(12 * haloB * (1 + 0.3 * f))
+    haloMist.material.opacity = 0.15 * fireIn * (1 + 0.4 * f) * (1 + 0.8 * to)
     bloom.strength = 0.55 * (1 + 1.2 * to)
     renderer.toneMappingExposure = 1 + 0.4 * tf
     // 火星：入场 2.2s 往四周迸发，之后平时往上飘
@@ -1193,8 +1240,8 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
       s.inner.rotation.set(Math.sin(t * 0.3 + s.ph[3]) * (still ? 0 : 0.12), t * 0.35 + i, Math.sin(t * 0.21 + s.ph[2]) * (still ? 0 : 0.1))
       s.inner.scale.setScalar(0.75 + 0.25 * s.fade.x)
       s.light.intensity = 1.2 + 2.5 * s.on
-      s.innerMat.emissiveIntensity = (0.85 + 0.35 * s.hover + 0.6 * s.on) * breath
-      s.inner.userData.coreGlow.material.opacity = (0.4 + 0.2 * s.hover + 0.3 * s.on) * s.fade.x * breath
+      s.innerMat.emissiveIntensity = (2.0 + 0.6 * s.hover + 1.2 * s.on) * breath
+      s.inner.userData.coreGlow.material.opacity = (0.42 + 0.18 * s.hover + 0.3 * s.on) * (0.55 + 0.45 * s.fade.x) * breath * (released ? 1 : 0)
       s.aura.material.opacity = (0.12 + 0.05 * Math.sin(t * 0.9 + s.ph[1] * 3) + 0.12 * s.hover + 0.1 * s.on) * s.fade.x * (released ? 1 : 0)
       s.aura.material.color.copy(ICE_SOFT).lerp(ACCENT_HOT, 0.35 * s.on)
       s.inner.userData.veinMat.color.set('#FFD08A').multiplyScalar((1.3 + 1.2 * s.on + 0.5 * s.hover) * breath * s.fade.x)
@@ -1258,9 +1305,9 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
       arr.array.set([a0.x, a0.y + 0.3, a0.z, a1.x, a1.y + 0.3, a1.z])
       arr.needsUpdate = true
     }
-    // 背景网络：入场按离源石远近亮起；悬停卫星时它那一簇提亮；聚焦时整张网退到约 22%
+    // 背景网络：入场按离源石远近亮起；悬停卫星时它那一簇提亮；聚焦时整张网退到约 10%
     const hotCat = sel >= 0 ? sel : hoverSat >= 0 ? hoverSat : hoverGlass
-    const netA = (1 - 0.78 * f)
+    const netA = (1 - 0.9 * f)
     for (const m of [netPointMat, netLineMat, pulseMat]) {
       m.uniforms.uReveal.value = eT
       m.uniforms.uAlpha.value = netA
@@ -1303,7 +1350,7 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
     center.x += ((tmp.x * 0.5 + 0.5) - center.x) * kc
     center.y += ((tmp.y * 0.5 + 0.5) - center.y) * kc
     vignette.uniforms.uCenter.value.copy(center)
-    vignette.uniforms.uLift.value.set(0.034, 0.036, 0.042).multiplyScalar(fireIn * (1 - 0.4 * f) * (1 + 0.8 * to))
+    vignette.uniforms.uLift.value.set(0.04, 0.042, 0.048).multiplyScalar(fireIn * (1 - 0.15 * f) * (1 + 0.8 * to))
     vignette.uniforms.uSeed.value = still ? 0.37 : (now % 10000) / 1000
     // 景深：只在聚焦层开，对焦到选中卫星
     // 景深：总览也留一点浅景深（对焦源石，光圈 1/3）；聚焦层对焦选中卫星；转场开头整层失焦

@@ -361,9 +361,9 @@
       + `<div class="stats">${stat('条目', s.entities)}${stat('事件', s.events)}${stat('剧情', s.stories)}${stat('梗', s.memes)}</div></div>`
       + `<div class="star-chips" role="group" aria-label="分类">${chipsHtml}</div>`
       + `<button class="star-back" type="button" data-sat="-1" aria-label="回到星图（Esc）"><span>TA</span><i>·</i><span>星图</span><i>·</i><b>${esc(homeSel >= 0 ? sats[homeSel].label : '')}</b><kbd>Esc</kbd></button>`
-      + '<p class="star-hint label" aria-hidden="true">拖动环视 · 点卫星飞过去</p>'
+      + '<p class="star-hint label" aria-hidden="true">拖动环视 · 滚轮缩放 · 点卫星飞过去</p>'
       + `<nav class="star-fan" id="star-fan" aria-label="条目">${fanHtml()}</nav>`
-      + `<aside class="star-detail" id="star-detail" aria-label="条目详情">${homeItem ? panelHtml(homeItem) : ''}</aside>`
+      + `<aside class="star-detail" id="star-detail" aria-label="条目详情">${homeItem ? panelHtml(homeItem) : idleHtml()}</aside>`
       + '</section>'
       + '<div class="home-more">'
       + `<div class="section-title"><span class="label">Latest</span><h3>最近收录</h3></div><div class="cards">${latest.map(card).join('')}</div>`
@@ -410,6 +410,25 @@
     return `<div class="fan-head"><span class="label">${esc(n.en)} · <span class="num">${fmt(n.count)}</span></span><a href="#cat=${n.key}">查看全部 →</a></div>`
       + rows.slice(0, 12).map((row, i) => `<a class="row${row.id === homeItem ? ' on' : ''}" style="--i:${i}" data-id="${esc(row.id)}" href="#cat=${n.key}&id=${encodeURIComponent(row.id)}" aria-current="${row.id === homeItem}"><b>${esc(title(row))}</b><small>${esc(sub(row))}</small></a>`).join('')
   }
+  // 详情栏没点开条目时：先放这个分类的概览，右边不空着；点左边任意一条就换成那条的详情
+  const SAT_BLURB = {
+    person: '罗德岛的干员和泰拉各地的人物，按所属势力分组。点名字看档案、关系和出场的剧情。',
+    faction: '泰拉的国家、城市和组织。每一条都连着它的人物、事件和相关剧情。',
+    concept: '源石、矿石病、天灾这些撑起世界观的设定，以及它们在剧情里怎么被提到。',
+    event: '泰拉历上的大事，按时间排。每件事标着牵涉的势力和对应的剧情章节。',
+    story: '主线、活动和支线的剧情目录，按篇章归档，标着出场人物。',
+    meme: '社区里的外号、语音梗和黑话，写明出处和本来的意思。',
+  }
+  function idleHtml() {
+    const n = starNodes()[homeSel]
+    if (!n) return ''
+    return `<div class="sd-bar"><span class="label">${esc(n.en)} · <span class="num">${pad(homeSel + 1)} / ${pad(starNodes().length)}</span></span>`
+      + `<a class="sd-open" href="#cat=${n.key}">查看全部 →</a></div>`
+      + `<div class="sd-scroll sd-idle"><span class="label">Category</span><h3 class="card-title">${esc(n.label)}</h3>`
+      + `<b class="sd-count num">${fmt(n.count)}</b><p class="sd-sub">${esc(n.sub)}</p>`
+      + `<p class="summary">${esc(SAT_BLURB[n.key] || '')}</p>`
+      + '<p class="sd-hint label">点左边任意一条，详情在这里展开</p></div>'
+  }
   // 详情栏：和条目页同一套内容，放进星图右边的栏里；顶上一行是编号、关掉和「整页打开」
   function panelHtml(id) {
     const kind = kindOf(id)
@@ -449,6 +468,8 @@
     homeItem = ''
     if (!box) return
     box.classList.remove('reading')
+    const panel = $('star-detail')
+    if (panel) panel.innerHTML = idleHtml()
     box.querySelectorAll('.star-fan .row.on').forEach((row) => { row.classList.remove('on'); row.setAttribute('aria-current', 'false') })
     if (star) star.redraw()
   }
@@ -494,6 +515,7 @@
     box.classList.toggle('focused', i >= 0)
     box.querySelectorAll('.star-chip').forEach((el, k) => { el.classList.toggle('on', k === i); el.setAttribute('aria-pressed', String(k === i)) })
     $('star-fan').innerHTML = fanHtml()
+    if (!homeItem && $('star-detail')) $('star-detail').innerHTML = idleHtml()
     const crumb = box.querySelector('.star-back b')
     if (crumb && i >= 0) crumb.textContent = starNodes()[i].label
     if (star) star.select(i)
