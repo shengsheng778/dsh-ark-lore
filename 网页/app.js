@@ -941,7 +941,7 @@
     const operator = typeof corpus._isOperator === 'function' && corpus._isOperator(e)
     const tabs = [['info', '概要']]
     if (hasRecord) tabs.push(['records', '档案'])
-    if (operator) tabs.push(['skills', '技能'], ['voice', '语音'])
+    if (operator) tabs.push(['skills', '技能·模组'], ['voice', '语音'])
     if (related.length) tabs.push(['events', `相关事件 ${related.length}`])
     if (!tabs.some(([key]) => key === tab)) tab = 'info'
     let body = ''
