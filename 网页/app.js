@@ -189,7 +189,7 @@
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && document.body.classList.contains('side-open')) { setSide(false); $('side-toggle').focus() }
     // 首页：Esc 一层一层退——先收详情栏，再回总览
-    else if (event.key === 'Escape' && homeSel >= 0 && $('star') && !event.target.closest('input, textarea')) { if (g3) closeGraph3d(); else if (noteId && noteFull) { noteFull = false; paintPanel(true) } else if (noteId) closeItem(); else pickSat(-1) }
+    else if (event.key === 'Escape' && homeSel >= 0 && $('star') && !event.target.closest('input, textarea')) { if (g3) closeGraph3d(); else if (noteId && noteFull) { noteFull = false; paintPanel(true) } else if (noteId) closeItem(); else if (inStory() && storyPath.length) storyUp(); else pickSat(-1) }
   })
   $('side').addEventListener('click', (event) => {
     const button = event.target.closest('button')
@@ -367,7 +367,7 @@
       + '<p class="nx-tip">点击分类，展开条目 · <em>Tap a category to expand</em></p></div>'
       + `<nav class="nx-crumbs" id="nx-crumbs" aria-label="星图路径">${crumbsHtml()}</nav>`
       + `<div class="nx-legend nx-glass" aria-label="图例"><h3>图例 <em>Legend</em></h3>${sats.map((n, i) => `<button type="button" data-sat="${i}"><i style="--kc:${n.color}"></i>${esc(n.label)}<em>${esc(n.en)}</em><b>${fmt(n.count)}</b></button>`).join('')}`
-      + '<div class="nx-lines"><span><i class="ln gold"></i>同场事件 <em>Co-event</em></span><span><i class="ln"></i>所属 <em>Member</em></span></div></div>'
+      + '<div class="nx-lines"><span><i class="g3ln gold"></i>同场事件 <em>Co-event</em></span><span><i class="ln"></i>所属 <em>Member</em></span></div></div>'
       + '<div class="nx-dock nx-glass">'
       + `<div class="nx-kpis">${kpi('条目', 'Entries', s.entities)}${kpi('事件', 'Events', s.events)}${kpi('剧情', 'Stories', s.stories, true)}${kpi('梗', 'Memes', s.memes)}</div>`
       + '<form class="nx-ask" id="nx-ask" role="search"><input id="nx-q" type="search" autocomplete="off" placeholder="问问泰拉档案… 干员、势力、事件、梗" aria-label="搜索泰拉档案"><button type="submit" aria-label="搜索">↵</button></form>'
@@ -459,7 +459,90 @@
   // 选中分类后扇出的条目：一页放得下多少放多少，下面翻页；点一条在右边原地展开，不换页
   let fanPage = 0
   let noteId = ''
+  // 剧情不一上来铺开两千多段：先分大类（主线、支线活动、故事集、干员密录、集成战略），再分章节/活动/干员/主题，最后才是一段段剧情。
+  // 分组只按数据里有的信息来：主线按关卡编号分章（章名取自游戏数据 story_review_table 的主线条目），活动按篇章名，
+  // 故事集名单也取自 story_review_table（entryType 为 MINI_ACTIVITY 的活动），分不出来的一律归「其他」。
+  const MAIN_EP = ['黑暗时代·上', '黑暗时代·下', '异卵同生', '二次呼吸', '急性衰竭', '靶向药物', '局部坏死', '苦难摇篮', '怒号光明', '风暴瞭望', '破碎日冕', '淬火尘霾', '惊霆无声', '恶兆湍流', '慈悲灯塔', '离解复合', '反常光谱', '相变临界']
+  const MINI_ACTS = new Set(['act4d0', 'act6d5', 'act7d5', 'act10d5', 'act13d0', 'act15d5', 'act7mini', 'act8mini', 'act9mini', 'act10mini', 'act11mini', 'act12mini', 'act13mini', 'act14mini', 'act15mini', 'act16mini', 'act17mini', 'act18mini', 'act19mini', 'act20mini', 'act21mini'])
+  const STORY_LINES = [['main', '主线', 'Main Story'], ['side', '支线活动', 'Side Stories'], ['mini', '故事集', 'Story Collection'], ['memory', '干员密录', 'Operator Records'], ['rogue', '集成战略', 'Integrated Strategies'], ['other', '其他', 'Others']]
+  let storyPath = []
+  let storyTreeCache = null
+  function storyTree() {
+    if (storyTreeCache) return storyTreeCache
+    const opByCode = new Map()
+    for (const e of corpus.entities) { const m = /^op\.char_\d+_(.+)$/.exec(e.id); if (m) opByCode.set(m[1], e.name) }
+    const lines = new Map(STORY_LINES.map(([key, name, en]) => [key, { key, name, en, subs: new Map() }]))
+    const where = new Map()
+    const put = (line, subKey, subName, st, order) => {
+      const L = lines.get(line)
+      if (!L.subs.has(subKey)) L.subs.set(subKey, { key: subKey, name: subName, order, rows: [] })
+      L.subs.get(subKey).rows.push(st)
+      where.set(st.id, [line, subKey])
+    }
+    for (const st of corpus.stories) {
+      const p = st.id.split('.')
+      const file = st.file || ''
+      if (p[1] === 'obt' && (p[2] === 'main' || p[2] === 'guide')) {
+        const m = /level_(?:main|st|spst|sub)_(\d+)-/.exec(file)
+        const ep = p[2] === 'guide' ? 0 : m ? Number(m[1]) : -1
+        if (ep >= 0) put('main', `ep${ep}`, `第 ${ep} 章 · ${MAIN_EP[ep] || '未命名'}`, st, ep)
+        else put('main', 'etc', '其他', st, 999)
+      } else if (p[1] === 'activities') {
+        put(MINI_ACTS.has(p[2]) ? 'mini' : 'side', st.chapter || p[2], st.chapter || '其他', st, Number((/\d+/.exec(p[2]) || [0])[0]))
+      } else if (p[1] === 'obt' && p[2] === 'memory') {
+        const m = /^story_(.+?)_\d+_\d+/.exec(file)
+        const name = m && opByCode.get(m[1])
+        put('memory', name || 'etc', name || '其他', st, name ? 0 : 1)
+      } else if (p[1] === 'obt' && (p[2] === 'rogue' || p[2] === 'roguelike')) {
+        const theme = (st.title || '').split(' · ')[1] || ''
+        put('rogue', theme || 'etc', theme || '其他', st, 0)
+      } else put('other', 'all', '其他', st, 0)
+    }
+    for (const L of lines.values()) {
+      L.list = [...L.subs.values()].sort((a, b) => a.order - b.order || (L.key === 'memory' ? zh(a.name, b.name) : 0))
+      L.count = L.list.reduce((n, sub) => n + sub.rows.length, 0)
+    }
+    storyTreeCache = { lines: [...lines.values()].filter((L) => L.count), where }
+    return storyTreeCache
+  }
+  const groupRow = (id, name, count, sub) => ({ id, name, group: true, count, sub })
+  function storyRows() {
+    const tree = storyTree()
+    const L = storyPath[0] && tree.lines.find((x) => x.key === storyPath[0])
+    if (!L) return tree.lines.map((x) => groupRow(`sg:${x.key}`, x.name, x.count, `${x.list.length} ${x.key === 'memory' ? '位干员' : x.key === 'main' ? '章' : '组'} · ${x.en}`))
+    if (L.list.length === 1) return L.list[0].rows
+    const sub = storyPath[1] && L.subs.get(storyPath[1])
+    if (!sub) return L.list.map((x) => groupRow(`sg:${L.key}/${x.key}`, x.name, x.rows.length, ''))
+    return sub.rows
+  }
+  function storyCrumbs() {
+    const tree = storyTree()
+    const L = storyPath[0] && tree.lines.find((x) => x.key === storyPath[0])
+    if (!L) return []
+    const out = [L.name]
+    if (storyPath[1] && L.subs.get(storyPath[1])) out.push(L.subs.get(storyPath[1]).name)
+    return out
+  }
+  function storyDrill(gid) {
+    storyPath = gid.slice(3).split('/')
+    fanPage = 0
+    refreshFan()
+  }
+  function storyUp() {
+    const tree = storyTree()
+    const L = tree.lines.find((x) => x.key === storyPath[0])
+    storyPath = storyPath.length > 1 && L && L.list.length > 1 ? storyPath.slice(0, 1) : []
+    fanPage = 0
+    refreshFan()
+  }
+  function refreshFan() {
+    $('star-fan').innerHTML = fanHtml()
+    $('nx-crumbs').innerHTML = crumbsHtml()
+    if (star) { star.sync(); if (noteId) star.setNote(true, noteId) }
+  }
+  const inStory = () => (starNodes()[homeSel] || {}).key === 'story'
   function fanRows(n) {
+    if (n.key === 'story') return storyRows()
     let rows = n.rows
     if (n.key === 'person') {
       const picked = FAMOUS.map((name) => corpus.byId.get(corpus.aliasToId.get(window.ArkLore.norm(name)))).filter((e) => e && e.type === 'person')
@@ -487,7 +570,10 @@
     fanPage = Math.min(fanPage, pages - 1)
     const from = fanPage * per
     const title = (row) => row.name || row.title || row.term
-    return rows.slice(from, from + per).map((row, i) => `<button class="nx-item${row.id === noteId ? ' on' : ''}" type="button" role="listitem" data-item="${esc(row.id)}" style="--kc:${n.color};--i:${i}">`
+    return rows.slice(from, from + per).map((row, i) => row.group
+      ? `<button class="nx-item grp" type="button" role="listitem" data-group="${esc(row.id)}" style="--kc:${n.color};--i:${i}">`
+        + `<span class="dot"></span><span class="bd"><b>${esc(row.name)} <i>›</i></b><span class="mt"><span class="g">${fmt(row.count)} 段</span>${row.sub ? `<span>${esc(row.sub)}</span>` : ''}</span></span></button>`
+      : `<button class="nx-item${row.id === noteId ? ' on' : ''}" type="button" role="listitem" data-item="${esc(row.id)}" style="--kc:${n.color};--i:${i}">`
       + `<span class="dot"></span><span class="bd"><b>${esc(title(row))}</b><span class="mt">${fanMeta(n.key, row)}</span></span></button>`).join('')
       + `<div class="nx-pager"><button type="button" data-page="-1"${fanPage ? '' : ' disabled'} aria-label="上一组">‹</button>`
       + `<span><span class="num">${from + 1}–${Math.min(rows.length, from + per)}</span> / ${fmt(rows.length)}</span>`
@@ -501,6 +587,7 @@
     return `<button class="nx-cb-back" type="button" data-back="1" aria-label="返回上一层（Esc）">←</button>`
       + '<button type="button" data-sat="-1">泰拉档案 <em>Core</em></button><span>/</span>'
       + `<button type="button" data-sat="${homeSel}" style="color:${n.color}">${esc(n.label)} <em>${esc(n.en)}</em></button>`
+      + (n.key === 'story' ? storyCrumbs().map((c, k) => `<span>/</span><button type="button" data-spath="${k}">${esc(c)}</button>`).join('') : '')
       + (note ? `<span>/</span><b>${esc(note)}</b>` : '') + '<kbd>Esc</kbd>'
   }
   function mountStar() {
@@ -642,7 +729,7 @@
     const legend = [['person', '人物'], ['faction', '势力·组织'], ['event', '事件'], ['concept', '概念']].filter(([k]) => kinds.includes(NX_COLOR[k]))
     wrap.innerHTML = `<div class="nx-g3-stage"></div>`
       + `<div class="nx-g3-head nx-glass"><button class="nx-btn ghost" type="button" data-g3close="1">← 星图 <em>Esc</em></button><div><p class="nx-g3-kicker">关系图谱 <em>Relation map</em></p><h3>${esc(labelOf(id))}</h3><p class="nx-g3-hint">${ego.nodes.length - 1} 个关联 · 拖动旋转 · 滚轮缩放 · 点星点换中心</p></div></div>`
-      + `<div class="nx-g3-legend nx-glass">${legend.map(([k, l]) => `<span style="--kc:${NX_COLOR[k]}"><i></i>${l}</span>`).join('')}<span class="ln gold"><b></b>所属 / 出身</span><span class="ln"><b></b>同场 / 提及</span></div>`
+      + `<div class="nx-g3-legend nx-glass">${legend.map(([k, l]) => `<span style="--kc:${NX_COLOR[k]}"><i></i>${l}</span>`).join('')}<span class="g3ln gold"><b></b>所属 / 出身</span><span class="g3ln"><b></b>同场 / 提及</span></div>`
     box.classList.add('g3-on')
     const api = window.ArkStar3D.mountGraph(wrap.querySelector('.nx-g3-stage'), { nodes: ego.nodes, edges: ego.edges, center: id, colorOf: G3_COLOR, onPick: (to) => { if (to !== id) openGraph3d(to) } })
     g3 = { id, api }
@@ -714,11 +801,12 @@
     const cat = id && catOf(id)
     const at = cat ? starNodes().findIndex((n) => n.key === cat) : -1
     if (at < 0) return go({ q, cat: '', id: '' })
-    if (at !== homeSel) {
+    if (cat === 'story') { const w = storyTree().where.get(id); if (w) { const L = storyTree().lines.find((x) => x.key === w[0]); storyPath = L && L.list.length === 1 ? [w[0]] : w.slice() } }
+    if (at !== homeSel || cat === 'story') {
       const rows = fanRows(starNodes()[at])
       const per = star && star.capacity ? star.capacity() : 12
       fanPage = Math.max(0, Math.floor(rows.findIndex((r) => r.id === id) / per))
-      pickSat(at, true)
+      if (at !== homeSel) { const keep = storyPath; pickSat(at, true); storyPath = keep; refreshFan() } else refreshFan()
     }
     openItem(id)
   }
@@ -739,7 +827,7 @@
   }
 
   function pickSat(i, keepPage) {
-    if (i !== homeSel && !keepPage) fanPage = 0
+    if (i !== homeSel && !keepPage) { fanPage = 0; storyPath = [] }
     homeSel = i
     noteId = ''
     const box = $('star')
@@ -773,13 +861,15 @@
     if (b.dataset.item) { if (b.dataset.item === noteId) closeItem(); else openItem(b.dataset.item); return true }
     if (b.dataset.open) { openItem(b.dataset.open); return true }
     if (b.dataset.closeNote) { closeItem(); return true }
-    if (b.dataset.back) { if (noteId) closeItem(); else pickSat(-1); return true }
+    if (b.dataset.group) { if (noteId) closeItem(); storyDrill(b.dataset.group); return true }
+    if (b.dataset.spath != null) { if (noteId) closeItem(); storyPath = storyPath.slice(0, Number(b.dataset.spath) + 1); fanPage = 0; refreshFan(); return true }
+    if (b.dataset.back) { if (noteId) closeItem(); else if (inStory() && storyPath.length) storyUp(); else pickSat(-1); return true }
     if (b.dataset.page) { fanPage = Math.max(0, fanPage + Number(b.dataset.page)); const keep = noteId; $('star-fan').innerHTML = fanHtml(); star.sync(); if (keep) star.setNote(true, keep); return true }
     if (b.dataset.try) { tryOpen(b.dataset.try); return true }
     if (b.dataset.sat != null) {
       const i = Number(b.dataset.sat)
       if (i < 0) pickSat(-1)
-      else if (i === homeSel) { if (noteId) closeItem() }
+      else if (i === homeSel) { if (noteId) closeItem(); else if (storyPath.length) { storyPath = []; fanPage = 0; refreshFan() } }
       else pickSat(i)
       return true
     }

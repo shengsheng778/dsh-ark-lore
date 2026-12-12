@@ -990,5 +990,6 @@ button.nx-chip:hover { border-color: color-mix(in srgb, var(--kc) 70%, transpare
 .nx-g3-legend span { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .nx-g3-legend i { width: 8px; height: 8px; border-radius: 50%; background: var(--kc); box-shadow: 0 0 8px var(--kc); }
 .nx-g3-legend b { display: inline-block; flex: none; width: 16px; height: 1px; background: #9aa3b0; }
-.nx-g3-legend .gold b { background: #ecc98f; }
+.nx-g3-legend .g3ln.gold b { background: #ecc98f; }
 @media (max-width: 680px) { .nx-g3-head { left: 8px; right: 8px; top: 8px; } .nx-g3-legend { display: none; } }
+.nx-item.grp b i { font-style: normal; opacity: .55; margin-left: 2px; }
