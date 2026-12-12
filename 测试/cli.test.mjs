@@ -146,7 +146,7 @@ test('网页：默认不含原文，--with-text 才写 text.js', (t) => {
   const html = readFileSync(join(dir, 'index.html'), 'utf8')
   assert.match(html, /window\.ARK_DATA = /)
   assert.equal(html.split('</script>').length, html.split('<script').length, '内联数据不能提前结束 <script>')
-  assert.equal(html.split('</script>').length - 1, 8)
+  assert.equal(html.split('</script>').length - 1, 9) // 多了一块没 WebGL 时的 2D 首页（neural2d.js）
   assert.match(readFileSync(join(dir, 'text.js'), 'utf8'), /ARK_TEXT = null/)
   if (hasText) {
     // 随便挑几句原文，网页里不能有

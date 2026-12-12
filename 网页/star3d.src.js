@@ -172,7 +172,7 @@ function gemGeometry(rnd, h, r) {
 function pureGem(rnd, size) {
   const group = new THREE.Group()
   const mat = new THREE.MeshPhysicalMaterial({
-    color: '#FFB46A', emissive: new THREE.Color('#FF7A2E'), emissiveIntensity: 2.2, roughness: 0.14, metalness: 0,
+    color: '#FF9A50', emissive: new THREE.Color('#FF6420'), emissiveIntensity: 2.2, roughness: 0.14, metalness: 0,
     clearcoat: 1, clearcoatRoughness: 0.05, ior: 1.7, envMapIntensity: 2.2, flatShading: true,
   })
   const veinMat = new THREE.LineBasicMaterial({ color: new THREE.Color('#FFD08A').multiplyScalar(1.6), transparent: true, opacity: 0.95, toneMapped: false })
@@ -344,7 +344,7 @@ function ribbonMaterial(color) {
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
     uniforms: { uColor: { value: new THREE.Color(color) }, uAlpha: { value: 0 }, uGlow: { value: 0.3 } },
     vertexShader: 'attribute float side; varying float vS; void main(){ vS = side; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform vec3 uColor; uniform float uAlpha; uniform float uGlow; varying float vS; void main(){ float d = abs(vS); float core = smoothstep(0.22, 0.06, d); float glow = exp(-d * d * 5.0) * uGlow; vec3 c = uColor * glow + mix(uColor, vec3(1.0), 0.3) * core * 0.9; gl_FragColor = vec4(c * uAlpha, (core + glow) * uAlpha); }',
+    fragmentShader: 'uniform vec3 uColor; uniform float uAlpha; uniform float uGlow; varying float vS; void main(){ float d = abs(vS); float core = smoothstep(0.22, 0.06, d); float glow = exp(-d * d * 5.0) * uGlow; vec3 c = uColor * glow + mix(uColor, vec3(1.0), 0.12) * core * 0.6; gl_FragColor = vec4(c * uAlpha, (core + glow) * uAlpha); }',
   })
 }
 function ribbon(seg, color) {
