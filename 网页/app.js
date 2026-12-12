@@ -706,11 +706,16 @@
       return `<div class="nx-p-scroll"><header class="nx-p-head"><span class="nx-p-cat">条目</span><button class="nx-x" type="button" data-close-note="1" aria-label="关闭详情">×</button></header><p class="nx-p-sub">没有「${esc(id)}」这一条。</p></div>`
     }
     const graphLink = kind === 'entity' || kind === 'event' ? `<button class="nx-btn ghost" type="button" data-graph3d="${esc(id)}">关系图谱 <em>Graph</em></button>` : ''
+    // 干员：技能·模组、语音的入口放在关系图谱、考据对照旁边，点了在这个小面板里原地切到对应页签
+    const opEnt = kind === 'entity' && corpus.byId.get(id)
+    const isOp = Boolean(opEnt && typeof corpus._isOperator === 'function' && corpus._isOperator(opEnt))
+    const toolLinks = (kind === 'entity' ? `<a class="nx-btn ghost" href="${esc(toolHref('compare', id))}">考据对照 <em>Compare</em></a>` : '')
+      + (isOp ? `<button class="nx-btn ghost" type="button" data-full="1" data-tab0="skills">技能·模组 <em>Skills</em></button><button class="nx-btn ghost" type="button" data-full="1" data-tab0="voice">语音 <em>Voice</em></button>` : '')
     return `<p class="nx-p-float">详情概览 <em>Overview</em> · ${esc(node.label)} <em>${esc(node.en)}</em></p>`
       + `<div class="nx-p-scroll" style="--kc:${node.color}">`
       + `<header class="nx-p-head"><span class="nx-p-cat"><i></i>${esc(node.label)}<em>${esc(node.en)}</em></span><button class="nx-x" type="button" data-close-note="1" aria-label="关闭详情（Esc）">×</button></header>`
       + `<div class="nx-p-title"><h2>${esc(title)}</h2>${sub ? `<p class="nx-p-sub">${esc(sub)}</p>` : ''}</div>`
-      + `<div class="nx-p-status"><span class="nx-badge">${esc(badge)}</span><p>${esc(status)}</p><div class="nx-p-actions">${graphLink}<button class="nx-btn" type="button" data-full="1">完整条目 <em>Full entry</em> ›</button></div></div>`
+      + `<div class="nx-p-status"><span class="nx-badge">${esc(badge)}</span><p>${esc(status)}</p><div class="nx-p-actions">${graphLink}${toolLinks}<button class="nx-btn" type="button" data-full="1">完整条目 <em>Full entry</em> ›</button></div></div>`
       + (tileList.length ? tiles(tileList) : '')
       + body + '</div>'
   }
@@ -912,7 +917,7 @@
     if (!b) return false
     if (b.dataset.graph3d) { if (!openGraph3d(b.dataset.graph3d)) location.hash = toolHref('graph', b.dataset.graph3d); return true }
     if (b.dataset.g3close) { backGraph3d(); return true }
-    if (b.dataset.full) { noteFull = true; tab = 'info'; storyShown = 200; paintPanel(true); return true }
+    if (b.dataset.full) { noteFull = true; tab = b.dataset.tab0 || 'info'; storyShown = 200; paintPanel(true); return true }
     if (b.dataset.overview) { noteFull = false; paintPanel(true); return true }
     if (b.closest('#nx-panel') && b.dataset.tab) { tab = b.dataset.tab; paintPanel(false); return true }
     if (b.closest('#nx-panel') && b.id === 'story-more') { storyShown = Infinity; paintPanel(false); return true }
