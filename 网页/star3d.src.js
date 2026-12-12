@@ -41,9 +41,10 @@ const BG = 0x06070a
 const ACCENT = new THREE.Color('#FF5A1F')
 const ACCENT_HOT = new THREE.Color('#FF8A4C')
 const ICE_SOFT = new THREE.Color('#BFD3FF')
-const ORBIT = 5.2
+const ORBIT = 5.6
 const TILT = 0.38 // 轨道面倾斜约 22°
-const SAT_R = 0.42
+const SAT_R = 0.5
+const CORE_K = 1.15 // 总览时源石的放大倍数：画面主角，约占画面高度三成
 
 // 上一次的镜头，换页重建场景时从这里接着飞，不会每次都从头推镜
 let lastRig = null
@@ -158,6 +159,61 @@ function cluster(rnd, { count = 13, size = 1, veins = 0.4, base = true, glow = 4
   return group
 }
 
+// 至纯源石：卫星玻璃球里封的那块。不是黑曜石，是通透发亮的橙金色晶体——
+// 一颗拉长的不规则八面双锥当主晶，旁边两颗小的；面是平的（flatShading），棱上一圈金白细光，晶体自己发光
+function gemGeometry(rnd, h, r) {
+  const sides = 6 + Math.floor(rnd() * 3)
+  const waist = h * (0.56 + rnd() * 0.1)
+  const ring = Array.from({ length: sides }, (_, i) => {
+    const a = (i / sides) * Math.PI * 2 + (rnd() - 0.5) * 0.3
+    const k = r * (1 + (rnd() - 0.5) * 0.3)
+    return new THREE.Vector3(Math.cos(a) * k, waist + (rnd() - 0.5) * h * 0.06, Math.sin(a) * k)
+  })
+  const top = new THREE.Vector3((rnd() - 0.5) * r * 0.3, h, (rnd() - 0.5) * r * 0.3)
+  const bot = new THREE.Vector3((rnd() - 0.5) * r * 0.2, 0, (rnd() - 0.5) * r * 0.2)
+  const pos = []
+  const tri = (a, c, d) => pos.push(a.x, a.y, a.z, c.x, c.y, c.z, d.x, d.y, d.z)
+  for (let i = 0; i < sides; i++) {
+    const j = (i + 1) % sides
+    tri(ring[i], top, ring[j])
+    tri(ring[j], bot, ring[i])
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.computeVertexNormals()
+  g.translate(0, -h * 0.5, 0)
+  return g
+}
+function pureGem(rnd, size) {
+  const group = new THREE.Group()
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: '#FF9440', emissive: new THREE.Color('#FF5A1F'), emissiveIntensity: 1, roughness: 0.14, metalness: 0,
+    clearcoat: 1, clearcoatRoughness: 0.05, ior: 1.7, envMapIntensity: 2.2, flatShading: true,
+  })
+  const veinMat = new THREE.LineBasicMaterial({ color: new THREE.Color('#FFD08A').multiplyScalar(1.6), transparent: true, opacity: 0.95, toneMapped: false })
+  // 不能开 transparent：透射玻璃只把不透明物体画进折射图，开了就会在球里变成一团黑
+  const specs = [[1, 0, 0, 0, 0], [0.42, 0.55, -0.12, 0.6, 0.5], [0.34, -0.5, -0.18, -0.5, -0.6]]
+  for (const [k, x, y, tz, tx] of specs) {
+    const geo = gemGeometry(rnd, 1.25 * size * k, 0.32 * size * k)
+    const mesh = new THREE.Mesh(geo, mat)
+    mesh.position.set(x * size, y * size, 0)
+    mesh.rotation.set(tx, 0, tz)
+    const lines = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 20), veinMat)
+    lines.position.copy(mesh.position)
+    lines.rotation.copy(mesh.rotation)
+    lines.scale.setScalar(1.003)
+    group.add(mesh, lines)
+  }
+  // 晶体中心一团热光，让它从里往外亮
+  const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture([255, 170, 90], 5), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55, fog: false }))
+  core.scale.setScalar(size * 2.2)
+  group.add(core)
+  group.userData.veinMat = veinMat
+  group.userData.mat = mat
+  group.userData.coreGlow = core
+  return group
+}
+
 // 软光点贴图：指数衰减 exp(-k·r²)，边缘看不出界线，不会变成一块圆盘
 function glowTexture(rgb = [255, 140, 70], k = 6) {
   const c = document.createElement('canvas')
@@ -263,6 +319,54 @@ const VIGNETTE = {
 }
 
 // 临界阻尼弹簧：刚度 k，阻尼 2√k，dt 上限 1/30s；中途改目标会平滑改道
+// 背景条目网络（参考那种「从中心蔓延开的整张网」）：每个条目一个点、每条关系一根线。
+// delay 决定入场时从源石往外一层层亮起；cat 是所属分类，悬停某颗卫星时它那一簇提亮
+const NET_VERT_HEAD = `
+  attribute vec3 tint; attribute float delay; attribute float cat;
+  uniform float uReveal; uniform float uHot; uniform float uAlpha; uniform float uPR;
+  varying vec3 vColor; varying float vA;
+  float reveal() { return clamp((uReveal - delay) / 0.6, 0.0, 1.0); }
+  float hot() { return uHot < -0.5 ? 1.0 : (abs(cat - uHot) < 0.5 ? 2.6 : 0.45); }
+`
+function netPointMaterial(pixelRatio) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uReveal: { value: 99 }, uHot: { value: -1 }, uAlpha: { value: 1 }, uPR: { value: pixelRatio }, uTime: { value: 0 } },
+    vertexShader: NET_VERT_HEAD + `
+      attribute float size; uniform float uTime;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        float r = reveal();
+        vColor = tint;
+        vA = r * uAlpha * hot() * (0.8 + 0.2 * sin(uTime * 1.3 + position.x * 3.1 + position.z * 1.7));
+        gl_PointSize = clamp(size * 52.0 / -mv.z * (0.6 + 0.4 * r), 0.0, 7.0) * uPR;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      varying vec3 vColor; varying float vA;
+      void main() {
+        float d = length(gl_PointCoord - 0.5);
+        float core = smoothstep(0.22, 0.0, d);
+        float halo = pow(smoothstep(0.5, 0.0, d), 2.2) * 0.45;
+        float a = (core + halo) * vA;
+        gl_FragColor = vec4(vColor * a, a);
+      }`,
+  })
+}
+function netLineMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uReveal: { value: 99 }, uHot: { value: -1 }, uAlpha: { value: 1 }, uPR: { value: 1 } },
+    vertexShader: NET_VERT_HEAD + `
+      void main() {
+        vColor = tint;
+        vA = reveal() * uAlpha * hot();
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: 'varying vec3 vColor; varying float vA; void main(){ gl_FragColor = vec4(vColor * vA, vA); }',
+  })
+}
+
 function spring(x, v, target, k, dt) {
   const c = 2 * Math.sqrt(k)
   const a = -k * (x - target) - c * v
@@ -355,7 +459,12 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
   haloOut.scale.setScalar(8.5)
   haloIn.position.y = haloOut.position.y = 0.3
   haloIn.renderOrder = haloOut.renderOrder = -1
-  coreRig.add(haloOut, haloIn)
+  // 银灰雾光：源石背后一大团很软的冷灰光，把画面中心整片托亮（参考里那种「中心发雾」的空气感），只用中性灰，不加色
+  const haloMist = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture([196, 202, 214], 2.4), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.1, fog: false }))
+  haloMist.scale.setScalar(13)
+  haloMist.position.y = 0.3
+  haloMist.renderOrder = -2
+  coreRig.add(haloMist, haloOut, haloIn)
   // 火星：平时从根部往上飘；入场时先往四周迸发 2.2s
   const SPARKS = 100
   const sparkData = Array.from({ length: SPARKS }, () => {
@@ -375,11 +484,17 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
   sparks.frustumCulled = false
   coreRig.add(sparks)
   // 掉落金粉（13.5）：源石边缘偏下 30 颗金色细粉往外往下飘落，寿命 2~3s
-  const DUST = 30
-  const dustData = Array.from({ length: DUST }, () => ({ a: rnd() * Math.PI * 2, r: 0.7 + rnd() * 0.5, life: 2 + rnd(), ph: rnd(), v: 0.15 + rnd() * 0.25 }))
+  // 外加一圈往外散的光尘：从源石边缘出发，慢慢飘远、亮起再熄掉（寿命 6~14s），金、银两色
+  const DUST = 120
+  const dustData = Array.from({ length: DUST }, (_, i) => {
+    const u = rnd() * 2 - 1
+    const a = rnd() * Math.PI * 2
+    const k = Math.sqrt(1 - u * u)
+    return { a, r: 0.7 + rnd() * 0.5, life: i < 30 ? 2 + rnd() : 6 + rnd() * 8, ph: rnd(), v: 0.15 + rnd() * 0.25, out: i >= 30, dir: new THREE.Vector3(Math.cos(a) * k, u * 0.75, Math.sin(a) * k), gold: rnd() < 0.45 }
+  })
   const dustGeo = new THREE.BufferGeometry()
   dustGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(DUST * 3), 3))
-  dustGeo.setAttribute('tint', new THREE.Float32BufferAttribute(dustData.flatMap(() => [1.6, 1.15, 0.45]), 3))
+  dustGeo.setAttribute('tint', new THREE.Float32BufferAttribute(dustData.flatMap((d) => (!d.out || d.gold ? [1.6, 1.15, 0.45] : [1.1, 1.15, 1.3])), 3))
   dustGeo.setAttribute('size', new THREE.Float32BufferAttribute(dustData.map(() => 1.2), 1))
   dustGeo.setAttribute('tw', new THREE.Float32BufferAttribute(dustData.map(() => 1), 1))
   dustGeo.setAttribute('delay', new THREE.Float32BufferAttribute(new Float32Array(DUST), 1))
@@ -436,9 +551,8 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
     g.position.copy(satPos[i])
     const glass = new THREE.Mesh(glassGeo, glassMat())
     glass.userData.sat = i
-    const innerMat = obsidian({ emissive: ACCENT.clone(), emissiveIntensity: 0.08, transparent: true })
-    const inner = cluster(rng(40 + i * 7), { count: 4, size: 0.16, veins: 0.8, base: false, glow: 2, mat: innerMat })
-    inner.position.y = -0.14
+    const inner = pureGem(rng(40 + i * 7), SAT_R * 0.75)
+    const innerMat = inner.userData.mat
     const light = new THREE.PointLight('#FF6A2A', 0, 1.6, 2)
     light.position.y = -0.05
     // 菲涅耳边光：真显卡上纯黑底前的透射玻璃只剩外环，球体看不出来；给球边一圈掠射角才亮的冷光，像玻璃的轮廓反光
@@ -446,11 +560,15 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
     rimMesh.scale.setScalar(1.004)
     g.add(rimMesh)
     const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: ICE_SOFT.clone(), transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, fog: false }))
-    g.add(inner, light, glass)
+    // 卫星自己的一圈冷白柔光：让它在暗底上是「活的发光体」，不是一颗黑球；呼吸相位各不相同
+    const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture([190, 206, 236], 3.2), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.14, fog: false }))
+    aura.scale.setScalar(SAT_R * 5.5)
+    aura.renderOrder = -1
+    g.add(aura, inner, light, glass)
     scene.add(g)
     scene.add(ring)
     const ph = [rnd() * 6.28, rnd() * 6.28, rnd() * 6.28, rnd() * 6.28]
-    return { g, glass, inner, innerMat, light, ring, on: 0, hover: 0, pulse: -1, ph, pos: new Spring3(satPos[i]), size: new Spring1(1), fade: new Spring1(1), base: new THREE.Vector3(), tagIn: 0, release: 0 }
+    return { g, glass, inner, innerMat, light, ring, aura, on: 0, hover: 0, pulse: -1, ph, pos: new Spring3(satPos[i]), size: new Spring1(1), fade: new Spring1(1), base: new THREE.Vector3(), tagIn: 0, release: 0 }
   })
 
   // 卫星出场的水平光束（13.4）：穿过源石的一道横光，0.6s 内淡掉
@@ -468,6 +586,108 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
   }
   const orbit = new THREE.Line(new THREE.BufferGeometry().setFromPoints(orbitPts), new THREE.LineBasicMaterial({ color: ICE_SOFT, transparent: true, opacity: 0.12, depthWrite: false }))
   scene.add(orbit)
+
+  // ---------- 背景条目网络：每个分类的条目在自己那颗卫星外侧散成一簇，簇内连最近的两三个，
+  // 跨簇按真实关系连（事件→涉及的人和势力、干员→所属势力）。入场时从源石往外一层层亮；聚焦层降到约 22% ----------
+  const NET_TINT = [[0.95, 0.9, 0.82], [0.74, 0.84, 1.0], [0.86, 0.88, 0.92], [1.0, 0.78, 0.55], [0.7, 0.8, 1.0], [1.0, 0.62, 0.4]]
+  const netPts = []
+  const netIdx = new Map()
+  const nameIdx = new Map()
+  nodes.forEach((n, ci) => {
+    const rows = (n.rows || []).slice(0, tier === 2 ? 110 : 60)
+    const nr = rng(300 + ci * 17)
+    const base = satAng[ci]
+    const tint = NET_TINT[ci % NET_TINT.length]
+    rows.forEach((row, k) => {
+      const a = base + gauss(nr) * 0.55
+      const rr = ORBIT * (0.95 + Math.pow(nr(), 0.8) * 1.25)
+      const y = gauss(nr) * 1.5 + Math.sin(a) * rr * Math.sin(TILT)
+      const p = new THREE.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr * Math.cos(TILT))
+      const big = k < 6 ? 2.2 : 1.1 + nr() * 0.9
+      const pt = { p, ci, c: tint.map((x) => x * (0.8 + nr() * 0.5)), s: big, delay: 1.0 + p.length() * 0.12 + nr() * 0.35 }
+      if (row.id) netIdx.set(row.id, netPts.length)
+      if (row.name) nameIdx.set(row.name, netPts.length)
+      netPts.push(pt)
+    })
+  })
+  const edges = []
+  const seen = new Set()
+  const addEdge = (i, j) => {
+    if (i === j || i == null || j == null) return
+    const key = i < j ? `${i}-${j}` : `${j}-${i}`
+    if (seen.has(key)) return
+    seen.add(key)
+    edges.push([i, j])
+  }
+  // 簇内：每点连最近的 2 个
+  for (let i = 0; i < netPts.length; i++) {
+    const best = []
+    for (let j = 0; j < netPts.length; j++) {
+      if (j === i || netPts[j].ci !== netPts[i].ci) continue
+      const d = netPts[i].p.distanceToSquared(netPts[j].p)
+      best.push([d, j])
+    }
+    best.sort((x, y) => x[0] - y[0])
+    for (const [, j] of best.slice(0, 2)) addEdge(i, j)
+  }
+  // 跨簇：真实关系，限量免得糊成一团
+  // 只连离得不远的（相邻两簇之间），长线会横穿源石糊成一束
+  let cross = 0
+  const near = (i, j) => netPts[i].p.distanceTo(netPts[j].p) < ORBIT * 1.1
+  nodes.forEach((n) => (n.rows || []).forEach((row) => {
+    if (cross > 90) return
+    const i = netIdx.get(row.id)
+    if (i == null) return
+    for (const id of row.entities || []) { const j = netIdx.get(id); if (j != null && near(i, j)) { addEdge(i, j); cross++ } }
+    if (row.faction) { const j = nameIdx.get(row.faction); if (j != null && near(i, j)) { addEdge(i, j); cross++ } }
+  }))
+  const netGroup = new THREE.Group()
+  scene.add(netGroup)
+  const netGeo = new THREE.BufferGeometry()
+  netGeo.setAttribute('position', new THREE.Float32BufferAttribute(netPts.flatMap((q) => [q.p.x, q.p.y, q.p.z]), 3))
+  netGeo.setAttribute('tint', new THREE.Float32BufferAttribute(netPts.flatMap((q) => q.c), 3))
+  netGeo.setAttribute('size', new THREE.Float32BufferAttribute(netPts.map((q) => q.s), 1))
+  netGeo.setAttribute('delay', new THREE.Float32BufferAttribute(netPts.map((q) => q.delay), 1))
+  netGeo.setAttribute('cat', new THREE.Float32BufferAttribute(netPts.map((q) => q.ci), 1))
+  const netPointMat = netPointMaterial(pr)
+  const netPoints = new THREE.Points(netGeo, netPointMat)
+  netPoints.frustumCulled = false
+  const lgPos = []
+  const lgTint = []
+  const lgDelay = []
+  const lgCat = []
+  for (const [i, j] of edges) {
+    const A = netPts[i]
+    const B = netPts[j]
+    const same = A.ci === B.ci
+    const k = same ? 0.14 : 0.07
+    lgPos.push(A.p.x, A.p.y, A.p.z, B.p.x, B.p.y, B.p.z)
+    lgTint.push(...A.c.map((x) => x * k), ...B.c.map((x) => x * k))
+    lgDelay.push(A.delay + 0.2, B.delay + 0.2)
+    lgCat.push(A.ci, same ? B.ci : A.ci)
+  }
+  const netLineGeo = new THREE.BufferGeometry()
+  netLineGeo.setAttribute('position', new THREE.Float32BufferAttribute(lgPos, 3))
+  netLineGeo.setAttribute('tint', new THREE.Float32BufferAttribute(lgTint, 3))
+  netLineGeo.setAttribute('delay', new THREE.Float32BufferAttribute(lgDelay, 1))
+  netLineGeo.setAttribute('cat', new THREE.Float32BufferAttribute(lgCat, 1))
+  const netLineMat = netLineMaterial()
+  const netLines = new THREE.LineSegments(netLineGeo, netLineMat)
+  netLines.frustumCulled = false
+  netGroup.add(netLines, netPoints)
+  // 网上跑的光点：挑一部分连线，金色往外、冷白往回，透明度 sin(u·π)
+  const NP = Math.min(edges.length, tier === 2 ? 70 : 36)
+  const pulseEdges = Array.from({ length: NP }, (_, k) => ({ e: edges[Math.floor(rnd() * edges.length)], sp: 0.18 + rnd() * 0.3, ph: rnd(), back: k % 3 === 2 }))
+  const pulseGeo = new THREE.BufferGeometry()
+  pulseGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(NP * 3), 3))
+  pulseGeo.setAttribute('tint', new THREE.Float32BufferAttribute(pulseEdges.flatMap((q) => (q.back ? [1.5, 1.6, 1.9] : [2.4, 1.6, 0.7])), 3))
+  pulseGeo.setAttribute('size', new THREE.Float32BufferAttribute(new Float32Array(NP), 1))
+  pulseGeo.setAttribute('delay', new THREE.Float32BufferAttribute(new Float32Array(NP).fill(2.4), 1))
+  pulseGeo.setAttribute('cat', new THREE.Float32BufferAttribute(pulseEdges.map((q) => netPts[q.e[0]].ci), 1))
+  const pulseMat = netPointMaterial(pr)
+  const netPulses = new THREE.Points(pulseGeo, pulseMat)
+  netPulses.frustumCulled = false
+  netGroup.add(netPulses)
 
   // ---------- 源石到卫星的弧：两层（底层 5px 光晕只给 bloom 抓 + 上层 1px 芯线），每条弧上两个往返光点 ----------
   const SEG = 40
@@ -600,7 +820,15 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
       path.setAttribute('pathLength', '1')
       fanG.appendChild(path)
-      return { row, path, start: 500 + j * gap }
+      // 每根曲线上两个光点：一个往条目跑（暖），一个往回跑（冷）
+      const dots = [0, 1].map((k) => {
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
+        c.setAttribute('class', k ? 'pulse back' : 'pulse')
+        c.setAttribute('r', k ? '1.8' : '2.2')
+        fanG.appendChild(c)
+        return c
+      })
+      return { row, path, dots, start: 500 + j * gap, ph: (j * 0.137) % 1 }
     })
     focusT0 = now
   }
@@ -761,8 +989,10 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
     const others = sats.map((_, i) => i).filter((i) => i !== sel)
     const mid = Math.floor(N / 2)
     const slot = (i) => (i === sel ? mid : others.indexOf(i) < mid ? others.indexOf(i) : others.indexOf(i) + 1)
+    // 右边要留给条目列和详情栏，源石和卫星列整体往左收
     const step = Math.min(H * 0.13, (H - 160) / N)
-    return { core: [W * 0.105, H * 0.5], sat: (i) => [W * 0.3, H * 0.5 + (slot(i) - mid) * step] }
+    const cx = Math.max(90, W * 0.07)
+    return { core: [cx, H * 0.5], sat: (i) => [cx + Math.max(130, W * 0.1), H * 0.5 + (slot(i) - mid) * step] }
   }
 
   // ---------- 每帧 ----------
@@ -821,7 +1051,7 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
     // 源石：总览在原点；聚焦时缩到 40% 退到左边
     const coreGoal = lay ? worldAt(lay.core[0], lay.core[1], depth * 1.15, tmp) : tmp.set(0, 0, 0)
     // 入场：源石从 35% 弹起（前 0.15s 很快）
-    const coreGoalSize = (lay ? 0.4 : 1) * (eT < 0.15 ? 0.35 + 0.65 * (eT / 0.15) : 1)
+    const coreGoalSize = (lay ? 0.45 : CORE_K) * (eT < 0.15 ? 0.35 + 0.65 * (eT / 0.15) : 1)
     if (still) { coreSpring.snap(coreGoal); coreSize.snap(coreGoalSize) } else { coreSpring.step(coreGoal, K, dt); coreSize.step(coreGoalSize, eT < 1 ? 160 : 40, dt) }
     coreRig.position.copy(coreSpring.p)
     coreRig.scale.setScalar(Math.max(0.05, coreSize.x))
@@ -866,6 +1096,8 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
     haloOut.scale.setScalar(8.5 * haloB * (1 + 0.45 * f))
     haloIn.material.opacity = 0.12 * fireIn * (1 - 0.3 * f) * (1 + 1.3 * to)
     haloOut.material.opacity = 0.06 * fireIn * (1 - 0.3 * f) * (1 + 1.3 * to)
+    haloMist.scale.setScalar(13 * haloB * (1 + 0.3 * f))
+    haloMist.material.opacity = 0.1 * fireIn * (1 - 0.35 * f) * (1 + 0.8 * to)
     bloom.strength = 0.55 * (1 + 1.2 * to)
     renderer.toneMappingExposure = 1 + 0.4 * tf
     // 火星：入场 2.2s 往四周迸发，之后平时往上飘
@@ -894,12 +1126,20 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
     dust.visible = sparks.visible
     if (dust.visible) {
       const dp = dustGeo.attributes.position
+      const ds = dustGeo.attributes.size
       dustData.forEach((d, j) => {
         const life = ((t / d.life) + d.ph) % 1
-        const r = d.r + life * d.v * 3
-        dp.setXYZ(j, Math.cos(d.a) * r, -0.3 - life * life * 1.6, Math.sin(d.a) * r)
+        if (d.out) {
+          const r = 1.0 + life * 3.6
+          dp.setXYZ(j, d.dir.x * r, 0.3 + d.dir.y * r, d.dir.z * r)
+          ds.setX(j, 2.4 * Math.pow(Math.sin(life * Math.PI), 1.3))
+        } else {
+          const r = d.r + life * d.v * 3
+          dp.setXYZ(j, Math.cos(d.a) * r, -0.3 - life * life * 1.6, Math.sin(d.a) * r)
+        }
       })
       dp.needsUpdate = true
+      ds.needsUpdate = true
       dustMat.uniforms.uAlpha.value = fireIn * 0.8
       dustMat.uniforms.uTime.value = t
     }
@@ -940,7 +1180,7 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
         goal = beamPt.copy(coreSpring.p).addScaledVector(tmp2, side * ORBIT * (0.6 + 0.08 * i))
       }
       if (still) s.pos.snap(goal); else s.pos.step(goal, K, dt)
-      const sizeGoal = (released ? 1 : 0.05) * (lay ? (i === sel ? 1.4 : 0.8) : 1) * (1 + 0.08 * s.hover)
+      const sizeGoal = (released ? 1 : 0.05) * (lay ? (i === sel ? 1.1 : 0.6) : 1) * (1 + 0.08 * s.hover)
       const fadeGoal = lay && i !== sel ? 0.6 : 1
       if (still) { s.size.snap(sizeGoal); s.fade.snap(fadeGoal) } else { s.size.step(sizeGoal, 40, dt); s.fade.step(fadeGoal, 40, dt) }
       // 微动：位置 ±0.04、轴倾 ±4°，各自相位
@@ -950,11 +1190,14 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
       s.g.position.y += Math.sin(t * 0.37 + s.ph[1]) * drift
       s.g.position.z += Math.sin(t * 0.43 + s.ph[2]) * drift
       s.g.scale.setScalar(Math.max(0.01, s.size.x))
-      s.inner.rotation.set(Math.sin(t * 0.3 + s.ph[3]) * (still ? 0 : 0.07), t * 0.35 + i, 0)
-      s.innerMat.opacity = s.fade.x
-      s.light.intensity = 3 * s.on
-      s.innerMat.emissiveIntensity = 0.08 + 0.06 * s.hover + 0.2 * s.on
-      s.inner.userData.veinMat.color.copy(ACCENT).multiplyScalar((1.2 + 1.4 * s.on) * breath * s.fade.x)
+      s.inner.rotation.set(Math.sin(t * 0.3 + s.ph[3]) * (still ? 0 : 0.12), t * 0.35 + i, Math.sin(t * 0.21 + s.ph[2]) * (still ? 0 : 0.1))
+      s.inner.scale.setScalar(0.75 + 0.25 * s.fade.x)
+      s.light.intensity = 1.2 + 2.5 * s.on
+      s.innerMat.emissiveIntensity = (0.85 + 0.35 * s.hover + 0.6 * s.on) * breath
+      s.inner.userData.coreGlow.material.opacity = (0.4 + 0.2 * s.hover + 0.3 * s.on) * s.fade.x * breath
+      s.aura.material.opacity = (0.12 + 0.05 * Math.sin(t * 0.9 + s.ph[1] * 3) + 0.12 * s.hover + 0.1 * s.on) * s.fade.x * (released ? 1 : 0)
+      s.aura.material.color.copy(ICE_SOFT).lerp(ACCENT_HOT, 0.35 * s.on)
+      s.inner.userData.veinMat.color.set('#FFD08A').multiplyScalar((1.3 + 1.2 * s.on + 0.5 * s.hover) * breath * s.fade.x)
       // 细环朝向镜头；选中换橙，点一下外扩一次
       s.ring.position.copy(s.g.position)
       s.ring.quaternion.copy(camera.quaternion)
@@ -979,20 +1222,22 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
       a.curve.v2.copy(s.g.position)
       a.curve.v1.copy(from).add(s.g.position).multiplyScalar(0.5)
       a.curve.v1.y += 0.9 * (1 - f) + 0.3
+      // 神经丝式的轻微摆动：中点左右晃 ±0.35，周期十几秒
+      if (!still) { a.curve.v1.x += Math.sin(t * 0.5 + i) * 0.35; a.curve.v1.z += Math.cos(t * 0.43 + i * 1.7) * 0.35 }
       for (let k = 0; k <= SEG; k++) a.curve.getPoint(k / SEG, pts[k])
       writeLine(a.line, pts)
       writeLine(a.glow, pts)
       const vis = released ? 1 : 0
       a.line.material.color.copy(ICE_SOFT).lerp(ACCENT.clone().multiplyScalar(1.6), s.on)
-      a.line.material.opacity = (0.06 + 0.12 * f + 0.6 * s.on) * vis * s.fade.x
+      a.line.material.opacity = (0.3 + 0.1 * f + 0.5 * s.on + 0.25 * s.hover) * vis * s.fade.x
       a.glow.material.color.copy(ICE_SOFT).lerp(ACCENT, s.on)
-      a.glow.material.opacity = (0.01 + 0.015 * f + 0.07 * s.on) * vis
+      a.glow.material.opacity = (0.05 + 0.02 * f + 0.1 * s.on + 0.06 * s.hover) * vis * s.fade.x
       // 光点：源石→卫星 0.31 周/秒，卫星→源石 0.23 周/秒，透明度 sin(u·π)
       for (let r = 0; r < 2; r++) {
         const u = still ? 0.5 : r === 0 ? (t * 0.31 + i * 0.13) % 1 : 1 - ((t * 0.23 + i * 0.29) % 1)
         a.curve.getPoint(u, tmp)
-        const bright = Math.sin(u * Math.PI) * vis * (0.25 + 0.75 * Math.max(s.on, 0.35 * f)) * (still ? 0 : 1)
-        sc.setScalar(0.6 + 0.6 * s.on)
+        const bright = Math.sin(u * Math.PI) * vis * (0.55 + 0.45 * Math.max(s.on, s.hover)) * s.fade.x * (still ? 0 : 1)
+        sc.setScalar(1.1 + 0.6 * s.on)
         m4.compose(tmp, qI, sc)
         runners.setMatrixAt(i * 2 + r, m4)
         runners.setColorAt(i * 2 + r, tmpC.copy(ACCENT).lerp(ICE_SOFT, 1 - s.on).multiplyScalar(3 * bright))
@@ -1013,6 +1258,31 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
       arr.array.set([a0.x, a0.y + 0.3, a0.z, a1.x, a1.y + 0.3, a1.z])
       arr.needsUpdate = true
     }
+    // 背景网络：入场按离源石远近亮起；悬停卫星时它那一簇提亮；聚焦时整张网退到约 22%
+    const hotCat = sel >= 0 ? sel : hoverSat >= 0 ? hoverSat : hoverGlass
+    const netA = (1 - 0.78 * f)
+    for (const m of [netPointMat, netLineMat, pulseMat]) {
+      m.uniforms.uReveal.value = eT
+      m.uniforms.uAlpha.value = netA
+      m.uniforms.uHot.value = hotCat
+    }
+    netPointMat.uniforms.uTime.value = t
+    netPulses.visible = !still
+    if (netPulses.visible) {
+      const pp = pulseGeo.attributes.position
+      const ps = pulseGeo.attributes.size
+      pulseEdges.forEach((q, j) => {
+        let u = (t * q.sp + q.ph) % 1
+        if (q.back) u = 1 - u
+        const A = netPts[q.e[0]].p
+        const B = netPts[q.e[1]].p
+        pp.setXYZ(j, A.x + (B.x - A.x) * u, A.y + (B.y - A.y) * u, A.z + (B.z - A.z) * u)
+        ps.setX(j, 2.6 * Math.sin(u * Math.PI))
+      })
+      pp.needsUpdate = true
+      ps.needsUpdate = true
+    }
+
     // 光斑：随镜头方位微微视差漂移
     flareEls.forEach((el, k) => {
       const [fx, fy] = flareSpec[k]
@@ -1033,7 +1303,7 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
     center.x += ((tmp.x * 0.5 + 0.5) - center.x) * kc
     center.y += ((tmp.y * 0.5 + 0.5) - center.y) * kc
     vignette.uniforms.uCenter.value.copy(center)
-    vignette.uniforms.uLift.value.set(0.0125, 0.0135, 0.016).multiplyScalar(fireIn * (1 + 0.8 * to))
+    vignette.uniforms.uLift.value.set(0.034, 0.036, 0.042).multiplyScalar(fireIn * (1 - 0.4 * f) * (1 + 0.8 * to))
     vignette.uniforms.uSeed.value = still ? 0.37 : (now % 10000) / 1000
     // 景深：只在聚焦层开，对焦到选中卫星
     // 景深：总览也留一点浅景深（对焦源石，光圈 1/3）；聚焦层对焦选中卫星；转场开头整层失焦
@@ -1143,7 +1413,10 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
     const cb = cv.getBoundingClientRect()
     const x0 = tg.box.right + 10 + cb.left - bx.left
     const y0 = tg.box.top + 26 + cb.top - bx.top
-    const hot = fan.findIndex((it) => it.row.matches(':hover, :focus-visible'))
+    const hover = fan.findIndex((it) => it.row.matches(':hover, :focus-visible'))
+    const picked = fan.findIndex((it) => it.row.classList.contains('on'))
+    const hot = hover >= 0 ? hover : picked
+    const t = still ? 0 : (now - focusT0) / 1000
     fan.forEach((it, j) => {
       const rb = it.row.getBoundingClientRect()
       const ex = rb.left - bx.left - 6
@@ -1153,7 +1426,20 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
       const grow = still ? 1 : easeOut(clamp01((now - focusT0 - it.start) / 400))
       it.path.style.strokeDashoffset = String(1 - grow)
       it.path.classList.toggle('hot', j === hot)
+      it.path.classList.toggle('on', j === picked)
       it.path.classList.toggle('dim', hot >= 0 && j !== hot)
+      const ctl = [x0, y0, x0 + mx, y0, ex - mx, ey, ex, ey]
+      it.dots.forEach((c, k) => {
+        let u = (t * (k ? 0.27 : 0.36) + it.ph + k * 0.5) % 1
+        if (k) u = 1 - u
+        const m = 1 - u
+        const bx2 = m * m * m * ctl[0] + 3 * m * m * u * ctl[2] + 3 * m * u * u * ctl[4] + u * u * u * ctl[6]
+        const by2 = m * m * m * ctl[1] + 3 * m * m * u * ctl[3] + 3 * m * u * u * ctl[5] + u * u * u * ctl[7]
+        c.setAttribute('cx', bx2.toFixed(1))
+        c.setAttribute('cy', by2.toFixed(1))
+        const dim = hot >= 0 && j !== hot ? 0.3 : 1
+        c.style.opacity = still || grow < 1 ? '0' : (Math.sin(u * Math.PI) * dim).toFixed(2)
+      })
     })
   }
 
@@ -1203,12 +1489,12 @@ function mount(box, { nodes, sel = -1, onPick } = {}) {
     const lay = sel >= 0 ? focusLayout() : null
     const depth = camera.position.distanceTo(rig.target)
     if (lay) coreSpring.snap(worldAt(lay.core[0], lay.core[1], depth * 1.15, tmp))
-    coreSize.snap(entry !== null ? 0.35 : lay ? 0.4 : 1)
+    coreSize.snap(entry !== null ? 0.35 * CORE_K : lay ? 0.45 : CORE_K)
     sats.forEach((s, i) => {
       if (entry !== null) { s.pos.snap(coreSpring.p); s.size.snap(0.05) } else {
         if (lay) worldAt(...lay.sat(i), depth, s.base); else s.base.copy(satPos[i])
         s.pos.snap(s.base)
-        s.size.snap(lay ? (i === sel ? 1.4 : 0.8) : 1)
+        s.size.snap(lay ? (i === sel ? 1.1 : 0.6) : 1)
         s.fade.snap(lay && i !== sel ? 0.6 : 1)
         s.release = now - 5000
       }

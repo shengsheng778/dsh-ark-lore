@@ -294,6 +294,7 @@ body.side-open .side-toggle { box-shadow: inset 0 0 0 1px var(--accent); color: 
   vertical-align: middle;
 }
 :root[data-theme="light"] .tag { background: #E4E7EA; }
+:root[data-theme="light"] .star.gl .tag { background: rgba(255, 255, 255, .07); }
 .tag.en { font-family: var(--label); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
 a.tag { color: var(--text); transition: background 140ms var(--ease), color 140ms var(--ease); }
 a.tag:hover { background: var(--accent); color: var(--on-accent); text-decoration: none; }
@@ -471,7 +472,7 @@ a.tag:hover { background: var(--accent); color: var(--on-accent); text-decoratio
     linear-gradient(var(--c), var(--c)) bottom right / 10px 1px no-repeat, linear-gradient(var(--c), var(--c)) bottom right / 1px 10px no-repeat;
 }
 /* 右侧条目清单：宽 380 贴右，上下留 96；左边一条竖刻度线，每行一个 6px 刻度 */
-.star-fan { position: absolute; z-index: 3; right: 0; top: 96px; bottom: 96px; width: 380px; padding: 0 40px 0 28px; overflow: hidden; display: flex; flex-direction: column; justify-content: center; transition: opacity 160ms var(--ease); }
+.star-fan { position: absolute; z-index: 3; right: 0; top: 96px; bottom: 96px; width: 380px; padding: 0 40px 0 28px; overflow: hidden; display: flex; flex-direction: column; justify-content: safe center; transition: opacity 160ms var(--ease); }
 .star-fan::before { content: ""; position: absolute; left: 28px; top: 50%; height: min(100%, 600px); transform: translateY(-50%); border-left: 1px solid var(--line); }
 .star:not(.focused) .star-fan { opacity: 0; pointer-events: none; }
 .star-hero { transition: opacity 360ms var(--ease), transform 420ms var(--ease); }
@@ -489,7 +490,7 @@ a.tag:hover { background: var(--accent); color: var(--on-accent); text-decoratio
 .fan-head .label { font-family: var(--display); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--text-3); }
 .fan-head .num { font-family: var(--mono); letter-spacing: 0; }
 .fan-head a { font-size: 12px; color: var(--accent-text); }
-.star-fan .row { position: relative; display: flex; flex-direction: column; justify-content: center; height: 44px; flex: none; padding: 0 8px 0 18px; border-radius: 0; color: var(--text); transition: background 180ms var(--ease); }
+.star-fan .row { position: relative; display: flex; flex-direction: column; justify-content: center; height: clamp(34px, 5vh, 44px); flex: none; padding: 0 8px 0 18px; border-radius: 0; color: var(--text); transition: background 180ms var(--ease); }
 .star-fan .row::before { content: ""; position: absolute; left: 0; top: 50%; width: 6px; border-top: 1px solid var(--line-strong); transition: width 180ms var(--ease), border-color 180ms var(--ease); }
 .star-fan .row:hover, .star-fan .row:focus-visible, .star-fan .row.hot { text-decoration: none; background: linear-gradient(90deg, var(--accent-soft), transparent 80%); }
 .star-fan .row:hover::before, .star-fan .row:focus-visible::before, .star-fan .row.hot::before { width: 12px; border-color: var(--accent); }
@@ -711,6 +712,7 @@ body:not(.is-home) .star-hero { display: none; }
 .star.gl {
   --bg: #06070A; --text: #E6EAF0; --text-2: #9AA3B0; --text-3: #6E7682; --line: rgba(190, 205, 230, .10); --line-strong: rgba(190, 205, 230, .22);
   --chip: rgba(12, 14, 18, .7); --panel: rgba(12, 14, 18, .7); --accent: #FF5A1F; --accent-text: #FF7A45; --accent-soft: rgba(255, 90, 31, .12);
+  --bg-raised: #13161C; --bg-slab: #0C0E12; --ice: #7FA8FF; --warn: #F2B33D; --danger: #E5484D; --shadow: 0 12px 32px rgba(0, 0, 0, .38); --shadow-s: 0 4px 14px rgba(0, 0, 0, .28);
   background: var(--bg);
   color: var(--text);
 }
@@ -733,9 +735,54 @@ body:not(.is-home) .star-hero { display: none; }
 .star-link { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; overflow: visible; }
 .star-link .lead { fill: none; stroke: var(--line-strong); stroke-width: 1; }
 .star-link .lead.on { stroke: rgba(255, 90, 31, .7); }
-.star-link .fan path { fill: none; stroke: rgba(190, 205, 230, .2); stroke-width: 1; stroke-dasharray: 1 1; transition: opacity 180ms var(--ease), stroke 180ms var(--ease); }
+.star-link .fan path { fill: none; stroke: rgba(190, 205, 230, .3); stroke-width: 1; stroke-dasharray: 1 1; transition: opacity 180ms var(--ease), stroke 180ms var(--ease); }
 .star-link .fan path.hot { stroke: var(--accent); stroke-width: 1.8; }
 .star-link .fan path.dim { opacity: .35; }
+.star-link .fan path.on { stroke: var(--accent); stroke-width: 1.8; opacity: 1; filter: drop-shadow(0 0 3px rgba(255, 90, 31, .6)); }
+.star-link .fan .pulse { fill: #FFD9B0; filter: drop-shadow(0 0 3px rgba(255, 140, 70, .9)); }
+.star-link .fan .pulse.back { fill: #DDE8FF; filter: drop-shadow(0 0 3px rgba(190, 210, 255, .8)); }
+
+/* ---------- 聚焦层的详情栏：点右边清单里的一条，详情在星图右侧原地滑出，不跳页 ----------
+   清单固定排在详情栏左边（不管栏开没开），栏滑进来时清单和曲线都不挪 */
+.star { --panel-w: clamp(360px, 30vw, 440px); }
+@media (min-width: 721px) {
+  .star.gl.focused .star-fan { right: calc(var(--panel-w) + 24px + 36px); width: 300px; padding: 0 0 0 28px; }
+}
+.star-detail {
+  position: absolute; z-index: 6; right: 24px; top: 72px; bottom: 24px; width: var(--panel-w);
+  display: flex; flex-direction: column; overflow: hidden;
+  background: linear-gradient(165deg, rgba(26, 29, 36, .86), rgba(8, 9, 12, .9) 60%);
+  backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  border-radius: 4px; box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 rgba(255, 255, 255, .05), 0 24px 60px rgba(0, 0, 0, .5);
+  opacity: 0; transform: translateX(32px); pointer-events: none; visibility: hidden;
+  transition: opacity 300ms var(--ease), transform 600ms cubic-bezier(.2, .8, .2, 1), visibility 0s linear 600ms;
+}
+.star.reading .star-detail { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition: opacity 300ms var(--ease), transform 600ms cubic-bezier(.2, .8, .2, 1), visibility 0s; }
+.star-detail::before { content: ""; position: absolute; left: 0; top: 18px; width: 2px; height: 28px; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+.sd-bar { flex: none; display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 14px 0 22px; border-bottom: 1px solid var(--line); }
+.sd-bar .label { flex: 1; font-family: var(--display); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--text-3); }
+.sd-bar .num { font-family: var(--mono); letter-spacing: 0; color: var(--text-2); }
+.sd-open { font-size: 12px; color: var(--accent-text); white-space: nowrap; }
+.sd-close { width: 28px; height: 28px; border: 1px solid var(--line-strong); border-radius: 3px; background: none; color: var(--text-2); font-size: 16px; line-height: 1; cursor: pointer; }
+.sd-close:hover { color: var(--text); border-color: var(--text-3); }
+.sd-scroll { flex: 1; overflow: auto; padding: 4px 22px 28px; scrollbar-width: thin; scrollbar-color: rgba(190, 205, 230, .2) transparent; }
+.star-detail .band { padding: 18px 0 16px; min-height: 0; background: none; box-shadow: none; border-radius: 0; }
+.star-detail .band-fx, .star-detail .band .back { display: none; }
+.star-detail .band .card-title { font-size: 26px; margin-top: 10px; }
+.star-detail .tabs { margin-top: 18px; gap: 18px; }
+.star-detail .summary { font-size: 14px; }
+.star.reading .sd-scroll > * { animation: sd-in 420ms var(--ease) both; }
+.star.reading .sd-scroll > :nth-child(2) { animation-delay: 60ms; }
+.star.reading .sd-scroll > :nth-child(3) { animation-delay: 120ms; }
+.star.reading .sd-scroll > :nth-child(n+4) { animation-delay: 180ms; }
+@keyframes sd-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.star-fan .row.on { background: linear-gradient(90deg, rgba(255, 90, 31, .18), transparent 85%); }
+.star-fan .row.on::before { width: 12px; border-color: var(--accent); }
+.star-fan .row.on b { color: var(--accent-text); }
+@media (max-width: 720px) {
+  .star-detail { position: static; width: auto; margin: 14px 16px 0; max-height: 70vh; display: none; transform: none; }
+  .star.reading .star-detail { display: flex; }
+}
 /* 没有 WebGL：首页是 2D 编号网格，不跑画布动画 */
 .star.flat { height: auto; min-height: 0; padding: 0 48px 40px; overflow: visible; }
 .star.flat .star-cv, .star.flat::before, .star.flat .star-hint { display: none; }

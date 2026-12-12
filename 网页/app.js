@@ -189,7 +189,8 @@
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && document.body.classList.contains('side-open')) { setSide(false); $('side-toggle').focus() }
     // 首页聚焦某颗卫星时，Esc 退回总览
-    else if (event.key === 'Escape' && homeSel >= 0 && $('star') && !event.target.closest('input, textarea')) pickSat(-1)
+    // 先收详情栏，再退回总览
+    else if (event.key === 'Escape' && homeSel >= 0 && $('star') && !event.target.closest('input, textarea')) { if (homeItem) closeItem(); else pickSat(-1) }
   })
   $('side').addEventListener('click', (event) => {
     const button = event.target.closest('button')
@@ -354,7 +355,7 @@
       + `<span class="no"><i></i>${pad(i + 1)} / ${pad(sats.length)}</span><span class="nm"><b>${esc(n.label)}</b><em>${esc(n.en)}</em></span>`
       + `<span class="ct">${fmt(n.count)}</span><span class="sb">${esc(n.sub)}</span></button>`).join('')
     return '<div class="home">'
-      + `<section class="star${homeSel >= 0 ? ' focused' : ''}" id="star"><canvas class="star-cv" aria-hidden="true"></canvas>`
+      + `<section class="star${homeSel >= 0 ? ' focused' : ''}${homeSel >= 0 && homeItem ? ' reading' : ''}" id="star"><canvas class="star-cv" aria-hidden="true"></canvas>`
       + `<div class="star-hero"><span class="label">Terra Archive · Vol. __VERSION__</span><h1 class="display">让泰拉的每一段记录，<br>都找得到来处。</h1>`
       + '<p>《明日方舟》世界观资料：势力、人物、泰拉历时间线、剧情目录和社区梗。和 AI 插件里的 <code>ark_find</code> 同一套逻辑，本地运行，不上传。</p>'
       + `<div class="stats">${stat('条目', s.entities)}${stat('事件', s.events)}${stat('剧情', s.stories)}${stat('梗', s.memes)}</div></div>`
@@ -362,6 +363,7 @@
       + `<button class="star-back" type="button" data-sat="-1" aria-label="回到星图（Esc）"><span>TA</span><i>·</i><span>星图</span><i>·</i><b>${esc(homeSel >= 0 ? sats[homeSel].label : '')}</b><kbd>Esc</kbd></button>`
       + '<p class="star-hint label" aria-hidden="true">拖动环视 · 点卫星飞过去</p>'
       + `<nav class="star-fan" id="star-fan" aria-label="条目">${fanHtml()}</nav>`
+      + `<aside class="star-detail" id="star-detail" aria-label="条目详情">${homeItem ? panelHtml(homeItem) : ''}</aside>`
       + '</section>'
       + '<div class="home-more">'
       + `<div class="section-title"><span class="label">Latest</span><h3>最近收录</h3></div><div class="cards">${latest.map(card).join('')}</div>`
@@ -375,6 +377,7 @@
   const SAT_ANGLE = { person: 0.02, faction: 0.95, story: 2.25, event: 3.14, concept: -1.45, meme: -0.55 }
   const FAMOUS = ['阿米娅', '能天使', '德克萨斯', '陈', '凯尔希', '塔露拉', '银灰', '临光', '史尔特尔', '黑角', '推进之王', '煌']
   let homeSel = -1
+  let homeItem = '' // 聚焦层里点开的那一条：在星图右边原地展开，不跳页
   let star = null
   let starCache = null
   function starNodes() {
@@ -405,7 +408,49 @@
     const sub = (row) => row.summary || row.meaning || (row.time ? dateOf(row.time) : row.chapter) || ''
     // 清单逐行入场：--i 是行号，CSS 按它错开 30ms
     return `<div class="fan-head"><span class="label">${esc(n.en)} · <span class="num">${fmt(n.count)}</span></span><a href="#cat=${n.key}">查看全部 →</a></div>`
-      + rows.slice(0, 12).map((row, i) => `<a class="row" style="--i:${i}" href="#cat=${n.key}&id=${encodeURIComponent(row.id)}"><b>${esc(title(row))}</b><small>${esc(sub(row))}</small></a>`).join('')
+      + rows.slice(0, 12).map((row, i) => `<a class="row${row.id === homeItem ? ' on' : ''}" style="--i:${i}" data-id="${esc(row.id)}" href="#cat=${n.key}&id=${encodeURIComponent(row.id)}" aria-current="${row.id === homeItem}"><b>${esc(title(row))}</b><small>${esc(sub(row))}</small></a>`).join('')
+  }
+  // 详情栏：和条目页同一套内容，放进星图右边的栏里；顶上一行是编号、关掉和「整页打开」
+  function panelHtml(id) {
+    const kind = kindOf(id)
+    const n = starNodes()[homeSel]
+    if (!kind || !n) return ''
+    const saved = theme
+    theme = themeOf(id, kind)
+    let body = ''
+    if (kind === 'entity') body = entityHtml(corpus.byId.get(id))
+    else if (kind === 'event') body = eventHtml(corpus.eventById.get(id))
+    else if (kind === 'meme') body = memeHtml(corpus.memeById.get(id))
+    else if (kind === 'story') body = storyHtml(corpus.storyById.get(id))
+    theme = saved
+    const at = n.rows.findIndex((row) => row.id === id)
+    return `<div class="sd-bar"><span class="label">${esc(n.en)} · <span class="num">${at >= 0 ? `${pad(at + 1)} / ${fmt(n.count)}` : ''}</span></span>`
+      + `<a class="sd-open" href="#cat=${n.key}&id=${encodeURIComponent(id)}">整页打开 ↗</a>`
+      + '<button class="sd-close" type="button" data-close-item="1" aria-label="收起详情（Esc）">×</button></div>'
+      + `<div class="sd-scroll">${body}</div>`
+  }
+  function openItem(id) {
+    const box = $('star')
+    const panel = $('star-detail')
+    if (!box || !panel || !id) return
+    if (id !== homeItem) { tab = 'info'; storyShown = 200 }
+    homeItem = id
+    panel.innerHTML = panelHtml(id)
+    panel.firstElementChild && panel.querySelector('.sd-scroll').scrollTo(0, 0)
+    // 重新触发滑入动画
+    box.classList.remove('reading')
+    void panel.offsetWidth
+    box.classList.add('reading')
+    box.querySelectorAll('.star-fan .row').forEach((row) => { const on = row.dataset.id === id; row.classList.toggle('on', on); row.setAttribute('aria-current', String(on)) })
+    if (star) star.redraw()
+  }
+  function closeItem() {
+    const box = $('star')
+    homeItem = ''
+    if (!box) return
+    box.classList.remove('reading')
+    box.querySelectorAll('.star-fan .row.on').forEach((row) => { row.classList.remove('on'); row.setAttribute('aria-current', 'false') })
+    if (star) star.redraw()
   }
   function mountStar() {
     if (star) star.destroy()
@@ -442,6 +487,7 @@
   }
 
   function pickSat(i) {
+    if (i !== homeSel) closeItem()
     homeSel = i
     const box = $('star')
     if (!box) return
@@ -570,6 +616,7 @@
     else if (state.cat === 'compare' && !state.q) box.innerHTML = `<div>${compareHtml(id)}</div>`
     else if (!id) {
       const at = state.cat ? starNodes().findIndex((n) => n.key === state.cat) : -1
+      if (at !== homeSel) homeItem = ''
       homeSel = at
       box.innerHTML = `<div>${homeHtml()}</div>`
     }
@@ -589,8 +636,20 @@
     if (isTool(state.cat) && !state.q) document.title = `${state.cat === 'graph' ? '关系图谱' : '考据对照'}${id ? ` · ${nameOf(id)}` : ''} · 方舟记忆库`
   }
   $('detail').addEventListener('click', (event) => {
+    // 星图右边的条目：原地展开详情栏，不跳页（按住 Ctrl/⌘/Shift 还是照常开新页）
+    const row = event.target.closest('.star-fan .row')
+    if (row && row.dataset.id && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+      event.preventDefault()
+      return row.dataset.id === homeItem ? closeItem() : openItem(row.dataset.id)
+    }
     const target = event.target.closest('button')
     if (!target) return
+    if (target.closest('#star-detail')) {
+      if (target.dataset.closeItem) return closeItem()
+      if (target.dataset.tab) { tab = target.dataset.tab; $('star-detail').innerHTML = panelHtml(homeItem); return null }
+      if (target.id === 'story-more') { storyShown = Infinity; $('star-detail').innerHTML = panelHtml(homeItem); return null }
+      return null
+    }
     if (target.dataset.sat) { const i = Number(target.dataset.sat); return pickSat(i === homeSel ? -1 : i) }
     if (target.dataset.tab) {
       tab = target.dataset.tab
