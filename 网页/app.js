@@ -188,6 +188,8 @@
   $('scrim').addEventListener('click', () => setSide(false))
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && document.body.classList.contains('side-open')) { setSide(false); $('side-toggle').focus() }
+    // 首页聚焦某颗卫星时，Esc 退回总览
+    else if (event.key === 'Escape' && homeSel >= 0 && $('star') && !event.target.closest('input, textarea')) pickSat(-1)
   })
   $('side').addEventListener('click', (event) => {
     const button = event.target.closest('button')
@@ -347,15 +349,17 @@
     }
     // 首页：全景源石星图。中间源石晶簇、六个分类当卫星；点一颗镜头飞过去围着它转，右边再展开它的条目；下面是最近收录
     const sats = starNodes()
+    // 分类：手机上和没有 WebGL 时显示成编号网格，样式和 3D 标签同一套（■ 编号 / 中英名 / 等宽数字 / 副标）
     const chipsHtml = sats.map((n, i) => `<button class="star-chip${i === homeSel ? ' on' : ''}" type="button" data-sat="${i}" aria-pressed="${i === homeSel}">`
-      + `<span class="n"><i></i>${fmt(n.count)}</span><span class="t">${esc(n.label)}<em>${esc(n.en)}</em></span><span class="s">${esc(n.sub)}</span></button>`).join('')
+      + `<span class="no"><i></i>${pad(i + 1)} / ${pad(sats.length)}</span><span class="nm"><b>${esc(n.label)}</b><em>${esc(n.en)}</em></span>`
+      + `<span class="ct">${fmt(n.count)}</span><span class="sb">${esc(n.sub)}</span></button>`).join('')
     return '<div class="home">'
       + `<section class="star${homeSel >= 0 ? ' focused' : ''}" id="star"><canvas class="star-cv" aria-hidden="true"></canvas>`
       + `<div class="star-hero"><span class="label">Terra Archive · Vol. __VERSION__</span><h1 class="display">让泰拉的每一段记录，<br>都找得到来处。</h1>`
       + '<p>《明日方舟》世界观资料：势力、人物、泰拉历时间线、剧情目录和社区梗。和 AI 插件里的 <code>ark_find</code> 同一套逻辑，本地运行，不上传。</p>'
       + `<div class="stats">${stat('条目', s.entities)}${stat('事件', s.events)}${stat('剧情', s.stories)}${stat('梗', s.memes)}</div></div>`
       + `<div class="star-chips" role="group" aria-label="分类">${chipsHtml}</div>`
-      + '<button class="btn btn-ghost star-back" type="button" data-sat="-1">← 回到星图</button>'
+      + `<button class="star-back" type="button" data-sat="-1" aria-label="回到星图（Esc）"><span>TA</span><i>·</i><span>星图</span><i>·</i><b>${esc(homeSel >= 0 ? sats[homeSel].label : '')}</b><kbd>Esc</kbd></button>`
       + '<p class="star-hint label" aria-hidden="true">拖动环视 · 点卫星飞过去</p>'
       + `<nav class="star-fan" id="star-fan" aria-label="条目">${fanHtml()}</nav>`
       + '</section>'
@@ -399,8 +403,9 @@
     if (n.key === 'event') rows = rows.slice().reverse()
     const title = (row) => row.name || row.title || row.term
     const sub = (row) => row.summary || row.meaning || (row.time ? dateOf(row.time) : row.chapter) || ''
-    return `<div class="fan-head"><span class="label">${esc(n.en)} · ${fmt(n.count)}</span><a href="#cat=${n.key}">查看全部 →</a></div>`
-      + rows.slice(0, 12).map((row) => `<a class="row" href="#cat=${n.key}&id=${encodeURIComponent(row.id)}"><b>${esc(title(row))}</b><small>${esc(sub(row))}</small></a>`).join('')
+    // 清单逐行入场：--i 是行号，CSS 按它错开 30ms
+    return `<div class="fan-head"><span class="label">${esc(n.en)} · <span class="num">${fmt(n.count)}</span></span><a href="#cat=${n.key}">查看全部 →</a></div>`
+      + rows.slice(0, 12).map((row, i) => `<a class="row" style="--i:${i}" href="#cat=${n.key}&id=${encodeURIComponent(row.id)}"><b>${esc(title(row))}</b><small>${esc(sub(row))}</small></a>`).join('')
   }
   function mountStar() {
     if (star) star.destroy()
@@ -408,17 +413,17 @@
     const box = $('star')
     if (!box) return
     const opts = { nodes: starNodes(), sel: homeSel, onPick: (i) => pickSat(i === homeSel ? -1 : i) }
-    // 能跑 WebGL2 就用 three.js 的真 3D 版；不行（老机器、关了硬件加速）退回 2D 画布版
+    // 能建 WebGL2 就用 three.js 的真 3D 版；建不出来（老机器、GPU 被拉黑、关了硬件加速）首页改成 2D 编号网格，不跑任何画布动画
     const gl = window.ArkStar3D && window.ArkStar3D.supported()
-    box.classList.toggle('gl', Boolean(gl))
     try {
       if (gl) star = window.ArkStar3D.mount(box, opts)
     } catch (err) {
-      console.warn('3D 星图起不来，换 2D 版', err)
-      box.classList.remove('gl')
+      console.warn('3D 星图起不来，改用编号网格', err)
       star = null
     }
-    if (!star && window.ArkStar) star = window.ArkStar.mount(box, opts)
+    box.classList.toggle('gl', Boolean(star))
+    box.classList.toggle('flat', !star)
+    if (!star) star = { select() {}, redraw() {}, destroy() {} }
   }
   // 详情页标题区和图谱中心的小星图；换页时把上一页的停掉
   let badges = []
@@ -443,6 +448,8 @@
     box.classList.toggle('focused', i >= 0)
     box.querySelectorAll('.star-chip').forEach((el, k) => { el.classList.toggle('on', k === i); el.setAttribute('aria-pressed', String(k === i)) })
     $('star-fan').innerHTML = fanHtml()
+    const crumb = box.querySelector('.star-back b')
+    if (crumb && i >= 0) crumb.textContent = starNodes()[i].label
     if (star) star.select(i)
   }
 
