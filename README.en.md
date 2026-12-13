@@ -6,6 +6,7 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
   <img alt="Node 20+" src="https://img.shields.io/badge/node-%E2%89%A520-339933?logo=node.js&logoColor=white">
   <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-6f42c1">
+  <a href="https://glama.ai/mcp/servers/shengsheng778/dsh-ark-lore"><img alt="dsh-ark-lore MCP server on Glama" src="https://glama.ai/mcp/servers/shengsheng778/dsh-ark-lore/badges/score.svg"></a>
   <a href="https://mcprush.com/to/arknights-lore-mcp?ref=badge"><img alt="Arknights Lore MCP on mcprush" src="https://mcprush.com/badge/arknights-lore-mcp/score.svg"></a>
 </p>
 
@@ -70,6 +71,10 @@ claude mcp add ark-lore -- npx -y dsh-ark-lore
 ```
 
 Add `"--state", "/some/dir"` to `args` (or set `ARK_LORE_STATE`) to change where data is stored. Before reading stories, run `ark_web action=fetch_text` once, or `npx -p dsh-ark-lore ark-lore-fetch-text`.
+
+### Try it on Glama
+
+The server is listed on [Glama](https://glama.ai/mcp/servers/shengsheng778/dsh-ark-lore): browse the seven tools, check the quality score, or test it online with [MCP Inspector](https://glama.ai/mcp/inspector) before installing.
 
 ## Without an AI client
 
