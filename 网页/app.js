@@ -189,7 +189,7 @@
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && document.body.classList.contains('side-open')) { setSide(false); $('side-toggle').focus() }
     // 首页：Esc 一层一层退——先收详情栏，再回总览
-    else if (event.key === 'Escape' && homeSel >= 0 && $('star') && !event.target.closest('input, textarea')) { if (g3 && noteId && noteFull) { noteFull = false; paintPanel(true) } else if (g3 && noteId) closeItem(); else if (g3) backGraph3d(); else if (noteId && noteFull) { noteFull = false; paintPanel(true) } else if (noteId) closeItem(); else if (inStory() && storyPath.length) storyUp(); else pickSat(-1) }
+    else if (event.key === 'Escape' && homeSel >= 0 && $('star') && !event.target.closest('input, textarea')) { if (g3 && noteId && noteFull) { noteFull = false; paintPanel(true) } else if (g3 && noteId) closeItem(); else if (g3) backGraph3d(); else if (noteId && noteFull) { noteFull = false; paintPanel(true) } else if (noteId) closeItem(); else if (inDrill() && storyPath.length) storyUp(); else pickSat(-1) }
   })
   $('side').addEventListener('click', (event) => {
     const button = event.target.closest('button')
@@ -523,12 +523,36 @@
     if (storyPath[1] && L.subs.get(storyPath[1])) out.push(L.subs.get(storyPath[1]).name)
     return out
   }
+  // 干员·人物也不一上来铺开四百多人：先按势力分组（人多的在前），点了势力才显示这一势力的人
+  let personTreeCache = null
+  function personTree() {
+    if (personTreeCache) return personTreeCache
+    const famous = new Map(FAMOUS.map((name, i) => [corpus.aliasToId.get(window.ArkLore.norm(name)), i]))
+    const groups = new Map()
+    for (const e of people) {
+      const f = e.faction || '无所属'
+      if (!groups.has(f)) groups.set(f, [])
+      groups.get(f).push(e)
+    }
+    for (const rows of groups.values()) rows.sort((a, b) => (famous.has(a.id) ? famous.get(a.id) : 99) - (famous.has(b.id) ? famous.get(b.id) : 99))
+    personTreeCache = groups
+    return groups
+  }
+  function personRows() {
+    const groups = personTree()
+    if (storyPath[0] && groups.has(storyPath[0])) return groups.get(storyPath[0])
+    return [...groups].map(([f, rows]) => {
+      const famous = rows.slice(0, 2).map((e) => e.name).join('、')
+      return groupRow(`pf:${f}`, f, rows.length, famous)
+    })
+  }
   function storyDrill(gid) {
-    storyPath = gid.slice(3).split('/')
+    storyPath = gid.startsWith('pf:') ? [gid.slice(3)] : gid.slice(3).split('/')
     fanPage = 0
     refreshFan()
   }
   function storyUp() {
+    if (!inStory()) { storyPath = []; fanPage = 0; refreshFan(); return }
     const tree = storyTree()
     const L = tree.lines.find((x) => x.key === storyPath[0])
     storyPath = storyPath.length > 1 && L && L.list.length > 1 ? storyPath.slice(0, 1) : []
@@ -541,13 +565,11 @@
     if (star) { star.sync(); if (noteId) star.setNote(true, noteId) }
   }
   const inStory = () => (starNodes()[homeSel] || {}).key === 'story'
+  const inDrill = () => ['story', 'person'].includes((starNodes()[homeSel] || {}).key)
   function fanRows(n) {
     if (n.key === 'story') return storyRows()
+    if (n.key === 'person') return personRows()
     let rows = n.rows
-    if (n.key === 'person') {
-      const picked = FAMOUS.map((name) => corpus.byId.get(corpus.aliasToId.get(window.ArkLore.norm(name)))).filter((e) => e && e.type === 'person')
-      rows = [...picked, ...rows.filter((r) => !picked.includes(r))]
-    }
     if (n.key === 'event') rows = rows.slice().reverse()
     return rows
   }
@@ -572,7 +594,7 @@
     const title = (row) => row.name || row.title || row.term
     return rows.slice(from, from + per).map((row, i) => row.group
       ? `<button class="nx-item grp" type="button" role="listitem" data-group="${esc(row.id)}" style="--kc:${n.color};--i:${i}">`
-        + `<span class="dot"></span><span class="bd"><b>${esc(row.name)} <i>›</i></b><span class="mt"><span class="g">${fmt(row.count)} 段</span>${row.sub ? `<span>${esc(row.sub)}</span>` : ''}</span></span></button>`
+        + `<span class="dot"></span><span class="bd"><b>${esc(row.name)} <i>›</i></b><span class="mt"><span class="g">${fmt(row.count)} ${n.key === 'person' ? '人' : '段'}</span>${row.sub ? `<span>${esc(row.sub)}</span>` : ''}</span></span></button>`
       : `<button class="nx-item${row.id === noteId ? ' on' : ''}" type="button" role="listitem" data-item="${esc(row.id)}" style="--kc:${n.color};--i:${i}">`
       + `<span class="dot"></span><span class="bd"><b>${esc(title(row))}</b><span class="mt">${fanMeta(n.key, row)}</span></span></button>`).join('')
       + `<div class="nx-pager"><button type="button" data-page="-1"${fanPage ? '' : ' disabled'} aria-label="上一组">‹</button>`
@@ -587,6 +609,7 @@
     return `<button class="nx-cb-back" type="button" data-back="1" aria-label="返回上一层（Esc）">←</button>`
       + '<button type="button" data-sat="-1">泰拉档案 <em>Core</em></button><span>/</span>'
       + `<button type="button" data-sat="${homeSel}" style="color:${n.color}">${esc(n.label)} <em>${esc(n.en)}</em></button>`
+      + (n.key === 'person' && storyPath[0] ? `<span>/</span><button type="button" data-spath="0">${esc(storyPath[0])}</button>` : '')
       + (n.key === 'story' ? storyCrumbs().map((c, k) => `<span>/</span><button type="button" data-spath="${k}">${esc(c)}</button>`).join('') : '')
       + (note ? `<span>/</span><b>${esc(note)}</b>` : '') + '<kbd>Esc</kbd>'
   }
@@ -865,7 +888,8 @@
     const at = cat ? starNodes().findIndex((n) => n.key === cat) : -1
     if (at < 0) return go({ q, cat: '', id: '' })
     if (cat === 'story') { const w = storyTree().where.get(id); if (w) { const L = storyTree().lines.find((x) => x.key === w[0]); storyPath = L && L.list.length === 1 ? [w[0]] : w.slice() } }
-    if (at !== homeSel || cat === 'story') {
+    if (cat === 'person') { const e = corpus.byId.get(id); storyPath = [(e && e.faction) || '无所属'] }
+    if (at !== homeSel || cat === 'story' || cat === 'person') {
       const rows = fanRows(starNodes()[at])
       const per = star && star.capacity ? star.capacity() : 12
       fanPage = Math.max(0, Math.floor(rows.findIndex((r) => r.id === id) / per))
@@ -926,7 +950,7 @@
     if (b.dataset.closeNote) { closeItem(); return true }
     if (b.dataset.group) { if (noteId) closeItem(); storyDrill(b.dataset.group); return true }
     if (b.dataset.spath != null) { if (noteId) closeItem(); storyPath = storyPath.slice(0, Number(b.dataset.spath) + 1); fanPage = 0; refreshFan(); return true }
-    if (b.dataset.back) { if (noteId) closeItem(); else if (inStory() && storyPath.length) storyUp(); else pickSat(-1); return true }
+    if (b.dataset.back) { if (noteId) closeItem(); else if (inDrill() && storyPath.length) storyUp(); else pickSat(-1); return true }
     if (b.dataset.page) { fanPage = Math.max(0, fanPage + Number(b.dataset.page)); const keep = noteId; $('star-fan').innerHTML = fanHtml(); star.sync(); if (keep) star.setNote(true, keep); return true }
     if (b.dataset.try) { tryOpen(b.dataset.try); return true }
     if (b.dataset.sat != null) {
