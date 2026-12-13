@@ -25,6 +25,7 @@
     records: (TEXT && TEXT.records) || {},
     chapters: DATA.chapters,
     pendingRecords: DATA.recordIds || [],
+    recordCharIds: DATA.charIds || {},
     gamedata: (TEXT && TEXT.gamedata) || {},
   })
   const enemyMap = corpus.enemyById || new Map()
@@ -747,15 +748,65 @@
   const G3_COLOR = (kind) => kind === 'person' ? NX_COLOR.person : kind === 'event' ? NX_COLOR.event : kind === 'concept' ? NX_COLOR.concept : NX_COLOR.faction
   // 关系网的干员头像：打开关系网时按需从 PRTS 取（只请求这一种图片，不打包进仓库）；没网、取不到或超时，节点就照旧画成发光源石。
   // 本机想换图可以在页面加载前设 window.ARK_AVATARS = { 条目id: '图片地址' }
-  const PRTS_AVATAR = (name) => `https://prts.wiki/index.php?title=Special:Redirect/file/${encodeURIComponent(`头像_${name}.png`)}`
+  // 一个地址取不到就换下一个，全失败才画源石：
+  // ① PRTS 图片站直链（按 MediaWiki 的规则用文件名 md5 算目录，不走 index.php，国内最快）
+  // ② jsDelivr 镜像的 GitHub 头像库（按 charId）③ GitHub 原站 ④ PRTS 的 Special:Redirect
+  const md5 = (str) => {
+    const bytes = new TextEncoder().encode(str)
+    const n = ((bytes.length + 8) >>> 6) + 1
+    const w = new Uint32Array(n * 16)
+    for (let i = 0; i < bytes.length; i++) w[i >> 2] |= bytes[i] << ((i % 4) * 8)
+    w[bytes.length >> 2] |= 0x80 << ((bytes.length % 4) * 8)
+    w[n * 16 - 2] = bytes.length * 8
+    const K = []
+    for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32) >>> 0
+    const S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21]
+    let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476
+    for (let o = 0; o < w.length; o += 16) {
+      let a = a0, b = b0, c = c0, d = d0
+      for (let i = 0; i < 64; i++) {
+        const r = i >> 4
+        let f, g
+        if (r === 0) { f = (b & c) | (~b & d); g = i }
+        else if (r === 1) { f = (d & b) | (~d & c); g = (5 * i + 1) % 16 }
+        else if (r === 2) { f = b ^ c ^ d; g = (3 * i + 5) % 16 }
+        else { f = c ^ (b | ~d); g = (7 * i) % 16 }
+        const t = d
+        d = c
+        c = b
+        const x = (a + f + K[i] + w[o + g]) >>> 0
+        const sh = S[r * 4 + (i % 4)]
+        b = (b + ((x << sh) | (x >>> (32 - sh)))) >>> 0
+        a = t
+      }
+      a0 = (a0 + a) >>> 0; b0 = (b0 + b) >>> 0; c0 = (c0 + c) >>> 0; d0 = (d0 + d) >>> 0
+    }
+    return [a0, b0, c0, d0].map((v) => [0, 8, 16, 24].map((k) => ((v >>> k) & 255).toString(16).padStart(2, '0')).join('')).join('')
+  }
+  const prtsFile = (file) => {
+    const name = file.replace(/ /g, '_')
+    const h = md5(name)
+    return `https://media.prts.wiki/${h[0]}/${h.slice(0, 2)}/${encodeURIComponent(name)}`
+  }
   const avatarOf = (n) => {
     const m = window.ARK_AVATARS
     if (m && typeof m === 'object' && typeof m[n.id] === 'string') return m[n.id]
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return ''
     const e = corpus.byId.get(n.id)
     const op = e && e.type === 'person' && (/^op\.char_/.test(n.id) || (typeof corpus._isOperator === 'function' && corpus._isOperator(e)))
-    return op && n.label ? PRTS_AVATAR(n.label) : ''
+    if (!op) return ''
+    const name = e.name || n.label
+    const charId = typeof corpus.charIdOf === 'function' ? corpus.charIdOf(n.id) : ''
+    const urls = []
+    if (name) urls.push(prtsFile(`头像_${name}.png`))
+    if (charId) {
+      urls.push(`https://fastly.jsdelivr.net/gh/yuanyan3060/ArknightsGameResource@main/avatar/${charId}.png`)
+      urls.push(`https://raw.githubusercontent.com/yuanyan3060/ArknightsGameResource/main/avatar/${charId}.png`)
+    }
+    if (name) urls.push(`https://prts.wiki/index.php?title=Special:Redirect/file/${encodeURIComponent(`头像_${name}.png`)}`)
+    return urls
   }
+  window.ArkAvatarDebug = (id) => avatarOf({ id, label: nameOf(id) })
   const G3_TYPES = ['member', 'origin', 'event', 'story', 'mention']
   function g3Ego(id) {
     const g = relGraph()

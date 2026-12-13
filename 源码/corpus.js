@@ -922,6 +922,15 @@ export class Corpus {
     return this.charsByEntity.has(entity.id) || entity.id.startsWith('op.') || this.records.has(entity.id) || this.pendingRecords.has(entity.id)
   }
 
+  /** 条目对应的游戏 charId（char_002_amiya 这种），认不出就返回空串。 */
+  charIdOf(id) {
+    const list = this.charsByEntity.get(id)
+    if (list && list.length) return list[0]
+    if (this.recordCharIds[id]) return this.recordCharIds[id]
+    const m = /^op\.(char_\w+)$/.exec(String(id))
+    return m ? m[1] : ''
+  }
+
   /** 名字撞上概念卡之类（比如「魔王」）时，找同名干员的实体。 */
   _operatorNamed(entity) {
     if (this.charsByEntity.has(entity.id)) return entity

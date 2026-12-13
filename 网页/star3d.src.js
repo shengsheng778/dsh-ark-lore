@@ -1230,6 +1230,21 @@ function mount(box, opts) {
 // 点某个人：不重开，所有节点从当前位置平滑挪到新布局，被点的人移到中心再展开它的关系；旧中心留在分支上或淡出。
 // opts.getEgo(id) → { center:{id,label,kind}, first:[{id,label,kind,rel}], second:[{id,label,kind,parent,rel}] }
 // opts.avatarOf(node) → 图片地址或空；只在关系网打开时按需请求，6 秒没加载好就当没有。opts.onPick(id) 由外面决定要不要 focus。
+// 头像站的成败记录（整页共用）：连着失败 3 次又一次没成过的站，后面就不再试
+const avatarHosts = new Map()
+const avatarHost = (url) => { try { return new URL(url).host } catch { return '' } }
+function avatarHostMark(url, ok) {
+  const h = avatarHost(url)
+  const r = avatarHosts.get(h) || { ok: 0, bad: 0 }
+  if (ok) r.ok++
+  else r.bad++
+  avatarHosts.set(h, r)
+}
+function avatarHostDead(url) {
+  const r = avatarHosts.get(avatarHost(url))
+  return Boolean(r && !r.ok && r.bad >= 3)
+}
+
 function mountGraph(box, opts) {
   const { getEgo, colorOf = () => '#e2e5e8', avatarOf = () => '' } = opts
   const W0 = () => Math.max(1, box.clientWidth)
@@ -1313,17 +1328,32 @@ function mountGraph(box, opts) {
       g.add(gem, halo)
       rig.add(g)
       m = { id: n.id, el, g, gem, halo, img: false, p: new THREE.Vector3(), t: new THREE.Vector3(), o: 0, to: 0, role: '', spin: rnd() * 6 }
-      const url = avatarOf(n)
-      if (url) {
+      const got = avatarOf(n)
+      const urls = (Array.isArray(got) ? got : [got]).filter(Boolean)
+      // 按顺序试，一个取不到（出错、超时、空图）就换下一个；某个站连着失败、一次也没成过，后面的节点就跳过它
+      const tryAt = (k) => {
+        while (k < urls.length && avatarHostDead(urls[k])) k++
+        if (k >= urls.length || nodes.get(n.id) !== m) return
+        const url = urls[k]
         const img = new Image()
         img.alt = ''
         img.referrerPolicy = 'no-referrer'
-        const give = setTimeout(() => { img.src = '' }, 6000)
-        img.onload = () => { clearTimeout(give); if (!img.naturalWidth) return; el.querySelector('.ring').appendChild(img); el.classList.add('has-img'); m.img = true }
-        img.onerror = () => clearTimeout(give)
+        let done = false
+        const fail = () => { if (done) return; done = true; clearTimeout(give); avatarHostMark(url, false); img.onload = img.onerror = null; tryAt(k + 1) }
+        const give = setTimeout(fail, 4500)
+        img.onload = () => {
+          if (done) return
+          if (!img.naturalWidth) return fail()
+          done = true
+          clearTimeout(give)
+          avatarHostMark(url, true)
+          el.querySelector('.ring').appendChild(img); el.classList.add('has-img'); m.img = true
+        }
+        img.onerror = fail
         img.src = url
       }
       nodes.set(n.id, m)
+      if (urls.length) tryAt(0)
     }
     return m
   }
