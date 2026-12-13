@@ -286,3 +286,17 @@ test('真数据：能天使技能和模组、台词搜索、敌人图鉴', needT
   assert.ok(corpus.stats().operators >= 400)
   assert.ok(corpus.stats().enemies >= 1000)
 })
+
+test('手写干员条目（阿米娅）认作干员，档案按 charIds 对上 charId，只有语音数据时也读得到语音', async () => {
+  const { recordsFromHandbook } = await import('../源码/gamedata.js')
+  const local = loadCorpus(dataDir, { stateDir: mkdtempSync(join(tmpdir(), 'ark-hand-')) })
+  assert.equal(local.recordCharIds.amiya, 'char_002_amiya')
+  assert.equal(local.charIdOf('amiya'), 'char_002_amiya')
+  assert.equal(local.charIdOf('op.char_103_angel'), 'char_103_angel')
+  assert.ok(local._isOperator(local.byId.get('amiya')))
+  const table = { handbookDict: { char_002_amiya: { storyTextAudio: [{ storyTitle: '基础档案', stories: [{ storyText: '【代号】阿米娅' }] }] } } }
+  const records = recordsFromHandbook(table, ['amiya'], local.recordCharIds)
+  assert.deepEqual(Object.keys(records), ['amiya'])
+  local.addGameData({ voices: { char_002_amiya: [{ title: '任命助理', text: '博士，您工作辛苦了。', set: '' }] } })
+  assert.match(local.read('amiya', 'voice', 2000), /您工作辛苦了/)
+})

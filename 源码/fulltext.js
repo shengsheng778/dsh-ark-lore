@@ -1,7 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { GAMEDATA_TABLES, extractEnemies, extractOperators, extractVoices } from './gamedata.js'
+import { GAMEDATA_TABLES, extractEnemies, extractOperators, extractVoices, parseStory, recordsFromHandbook, storyPath } from './gamedata.js'
+
+// 这三个是纯函数，搬到 gamedata.js 好让网页也能用；这里照旧导出，老的引用不用改
+export { parseStory, recordsFromHandbook, storyPath }
 
 // 剧情和干员档案原文不随插件分发：插件只带 数据/text-index.json（标题、章节、路径），
 // 原文装好后从 Kengxxiao/ArknightsGameData 拉到 stateDir/text/ 里。
@@ -10,43 +13,7 @@ export const GAMEDATA_BASES = [
   'https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata/',
 ]
 
-const LINE_RE = /^\[name="([^"]*)"\]\s*(.*)$/
-const TAG_RE = /\[[^\]]*\]/
 const USER_AGENT = 'dsh-ark-lore (game data fetch)'
-
-/**
- * 剧情 txt → 台词数组。format：
- * - 'dialog'（默认）：只认 [name="…"] 台词行
- * - 'plain'：不带标签的整行也算旁白（肉鸽结局是这种格式）
- * - 'blob'：去掉全部标签，整篇作为一段旁白（肉鸽月度聊天、资料）
- */
-export function parseStory(text, { format = 'dialog' } = {}) {
-  const source = String(text ?? '').replace(/^﻿/, '').replaceAll('\r', '')
-  if (format === 'blob') {
-    const body = source.replace(/\[[^\]]*\]/g, '').split('\n').filter((line) => line.trim()).join('\n').trim()
-    return body ? [{ speaker: '旁白', text: body }] : []
-  }
-  const plain = format === 'plain'
-  const lines = []
-  for (const raw of source.split('\n')) {
-    const line = raw.trim()
-    if (!line) continue
-    const match = line.match(LINE_RE)
-    if (match) {
-      const body = match[2].replace(TAG_RE, '').trim()
-      if (body) lines.push({ speaker: match[1].trim() || '旁白', text: body })
-      continue
-    }
-    if (plain && !line.startsWith('[')) lines.push({ speaker: '旁白', text: line })
-  }
-  return lines
-}
-
-/** 剧情 id → 游戏数据里的相对路径，例如 story.obt.main.level_main_01-01_beg → story/obt/main/level_main_01-01_beg.txt */
-export function storyPath(id) {
-  const rest = String(id).replace(/^story\./, '').replace(/\.txt$/, '')
-  return `story/${rest.replaceAll('.', '/')}.txt`
-}
 
 /** 依次试几个镜像，第一个通的就用。 */
 export async function fetchGameFile(path, { bases = GAMEDATA_BASES, as = 'text', timeoutMs = 30000 } = {}) {
@@ -67,26 +34,6 @@ export async function fetchGameFile(path, { bases = GAMEDATA_BASES, as = 'text',
     }
   }
   throw lastError ?? new Error('没有可用的下载地址')
-}
-
-/**
- * handbook_info_table → { 'op.<charId>': { name, sections, source } }，只取 wanted 里的干员。
- * 手写条目（如 amiya）的 id 不是 charId，靠 charIds（text-index.json 里的 实体id → charId）对上。
- */
-export function recordsFromHandbook(table, wanted, charIds = {}) {
-  const dict = table?.handbookDict ?? {}
-  const out = {}
-  for (const id of wanted) {
-    const entry = dict[charIds?.[id] ?? String(id).replace(/^op\./, '')]
-    if (!entry) continue
-    const sections = []
-    for (const block of entry.storyTextAudio ?? []) {
-      const text = (block?.stories ?? []).map((story) => String(story?.storyText ?? '')).join('\n').trim()
-      if (text) sections.push({ title: String(block?.storyTitle ?? '档案').trim() || '档案', text })
-    }
-    if (sections.length) out[id] = { name: 'Unknown', sections, source: '游戏数据 handbook_info_table' }
-  }
-  return out
 }
 
 export function textDir(stateDir) {

@@ -991,7 +991,9 @@ export class Corpus {
 
   _readVoices(entity, maxChars) {
     entity = this._operatorNamed(entity)
-    const chars = (this.charsByEntity.get(entity.id) ?? []).filter((charId) => this.voices.has(charId))
+    // 只拉了语音、没拉技能数据时 charsByEntity 还是空的，退回条目自带的 charId
+    const known = this.charsByEntity.get(entity.id) ?? []
+    const chars = (known.length ? known : [this.charIdOf(entity.id)]).filter((charId) => charId && this.voices.has(charId))
     if (!chars.length) {
       if (!this.voices.size && this._isOperator(entity)) {
         return `「${entity.name}」的语音还没下载。用 ark_web action=fetch_text 从游戏数据拉一次（要联网）。`

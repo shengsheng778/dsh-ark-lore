@@ -318,6 +318,136 @@
 
   // ---------- 详情 ----------
   const NO_TEXT = '<span class="label">No data · 原文未下载</span>原文不随网页分发。想在本机看：装插件后运行 <code>npx -p dsh-ark-lore ark-lore fetch</code> 下载，再用 <code>npx -p dsh-ark-lore ark-lore web --with-text</code> 生成带原文的本地网页（别把它传到网上）。'
+  // ---------- 在线读原文 ----------
+  // 网页不带游戏原文；联网时，点到技能·模组、语音、档案、剧情页签就从 ArknightsGameData 镜像现拉（和插件的 fetch 同一个来源、同一套抽取代码），
+  // 抽好的精简结果存进这台电脑浏览器的 IndexedDB，下次直接用。原文始终不进仓库、不进网页文件。
+  const ONLINE_BASES = [
+    'https://fastly.jsdelivr.net/gh/Kengxxiao/ArknightsGameData@master/zh_CN/gamedata/',
+    'https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata/',
+  ]
+  const ONLINE_KEEP_DAYS = 30
+  const online = {}
+  const onlineLabel = { skills: '技能·模组', voice: '语音', records: '干员档案', story: '剧情原文' }
+  const canOnline = () => !TEXT && typeof fetch === 'function' && window.ArkLore.extractOperators && !(typeof navigator !== 'undefined' && navigator.onLine === false)
+  function idb() {
+    return new Promise((resolve) => {
+      try {
+        const req = indexedDB.open('ark-lore-online', 1)
+        req.onupgradeneeded = () => req.result.createObjectStore('kv')
+        req.onsuccess = () => resolve(req.result)
+        req.onerror = () => resolve(null)
+      } catch (_) { resolve(null) }
+    })
+  }
+  async function cacheGet(key) {
+    const db = await idb()
+    if (!db) return null
+    return new Promise((resolve) => {
+      try {
+        const req = db.transaction('kv').objectStore('kv').get(key)
+        req.onsuccess = () => {
+          const row = req.result
+          resolve(row && Date.now() - row.at < ONLINE_KEEP_DAYS * 864e5 ? row.value : null)
+        }
+        req.onerror = () => resolve(null)
+      } catch (_) { resolve(null) }
+    })
+  }
+  async function cachePut(key, value) {
+    const db = await idb()
+    if (!db) return
+    try { db.transaction('kv', 'readwrite').objectStore('kv').put({ at: Date.now(), value }, key) } catch (_) {}
+  }
+  async function gameFile(path, as, timeoutMs) {
+    let last = null
+    for (const base of ONLINE_BASES) {
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null
+      const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : 0
+      try {
+        const res = await fetch(base + path, ctl ? { signal: ctl.signal } : {})
+        if (!res.ok) { last = new Error(`HTTP ${res.status}`); continue }
+        return as === 'json' ? await res.json() : await res.text()
+      } catch (error) {
+        last = error
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+    throw last || new Error('镜像都连不上')
+  }
+  const ONLINE_PARTS = {
+    skills: async () => {
+      const L = window.ArkLore
+      const T = L.GAMEDATA_TABLES
+      const tables = {}
+      for (const name of ['character', 'patch', 'skill', 'uniequip', 'battleEquip']) tables[name] = await gameFile(T[name], 'json', 180000)
+      return { operators: L.extractOperators(tables) }
+    },
+    voice: async () => {
+      const L = window.ArkLore
+      const T = L.GAMEDATA_TABLES
+      return { voices: L.extractVoices(await gameFile(T.charword, 'json', 180000), await gameFile(T.patch, 'json', 60000)) }
+    },
+    records: async () => {
+      const table = await gameFile('excel/handbook_info_table.json', 'json', 180000)
+      return { records: window.ArkLore.recordsFromHandbook(table, [...corpus.pendingRecords], corpus.recordCharIds || {}) }
+    },
+  }
+  function applyOnline(value) {
+    if (value.operators && Object.keys(value.operators).length) corpus.addGameData({ operators: value.operators })
+    if (value.voices && Object.keys(value.voices).length) corpus.addGameData({ voices: value.voices })
+    if (value.records) corpus.addRecords(value.records)
+  }
+  function repaintOnline() {
+    if (noteId && $('nx-panel') && $('nx-panel').innerHTML) paintPanel(false)
+    else renderDetail()
+  }
+  // 页签渲染时调用：已经有就返回 ''；正在拉就返回进度提示；拉不了返回 NO_TEXT
+  function onlineNotice(part, storyRow) {
+    const key = part === 'story' ? `story:${storyRow.id}` : part
+    if (!canOnline()) return `<div class="notice">${NO_TEXT}</div>`
+    const st = online[key]
+    if (st && st.state === 'fail') {
+      return `<div class="notice"><span class="label">Offline</span>在线读取${esc(onlineLabel[part])}没成功（${esc(st.msg)}）。<button class="btn btn-ghost" type="button" data-online-retry="${esc(key)}">再试一次</button></div><div class="notice">${NO_TEXT}</div>`
+    }
+    if (st && st.state === 'done') return '<div class="notice"><span class="label">No data</span>游戏数据里没有这一条。</div>'
+    if (!st) setTimeout(() => startOnline(part, storyRow), 0)
+    const big = part === 'story' ? '' : '第一次要从镜像下几十 MB 的游戏数据表，读完存在这台电脑的浏览器里，下次直接打开。'
+    return `<div class="notice"><span class="label">Loading</span>正在从 ArknightsGameData 镜像在线读取${esc(onlineLabel[part])}…${big}</div>`
+  }
+  function retryOnline(k) {
+    delete online[k]
+    if (k.startsWith('story:')) startOnline('story', corpus.storyById.get(k.slice(6)))
+    else startOnline(k)
+    repaintOnline()
+  }
+  async function startOnline(part, storyRow) {
+    const key = part === 'story' ? `story:${storyRow.id}` : part
+    if (online[key] && online[key].state !== 'fail') return
+    online[key] = { state: 'loading' }
+    try {
+      if (part === 'story') {
+        let lines = await cacheGet(key)
+        if (!lines) {
+          lines = window.ArkLore.parseStory(await gameFile(window.ArkLore.storyPath(storyRow.id), 'text', 60000), { format: storyRow.format })
+          if (!lines.length) throw new Error('正文是空的')
+          cachePut(key, lines)
+        }
+        corpus.fillStory(storyRow.id, lines)
+      } else {
+        let value = await cacheGet(key)
+        if (!value) {
+          value = await ONLINE_PARTS[part]()
+          cachePut(key, value)
+        }
+        applyOnline(value)
+      }
+      online[key] = { state: 'done' }
+    } catch (error) {
+      online[key] = { state: 'fail', msg: error && error.name === 'AbortError' ? '超时' : String((error && error.message) || error).slice(0, 80) }
+    }
+    repaintOnline()
+  }
   let tab = ''
 
   const chips = (items) => items.length ? `<div class="chips">${items.join('')}</div>` : ''
@@ -1004,6 +1134,7 @@
     if (b.dataset.back) { if (noteId) closeItem(); else if (inDrill() && storyPath.length) storyUp(); else pickSat(-1); return true }
     if (b.dataset.page) { fanPage = Math.max(0, fanPage + Number(b.dataset.page)); const keep = noteId; $('star-fan').innerHTML = fanHtml(); star.sync(); if (keep) star.setNote(true, keep); return true }
     if (b.dataset.try) { tryOpen(b.dataset.try); return true }
+    if (b.dataset.onlineRetry) { retryOnline(b.dataset.onlineRetry); return true }
     if (b.dataset.sat != null) {
       const i = Number(b.dataset.sat)
       if (i < 0) pickSat(-1)
@@ -1039,10 +1170,10 @@
       body = record
         ? '<div class="paper">' + record.sections.map((s, i) => `${section(i + 1, s.title)}<div class="body">${esc(s.text)}</div>`).join('')
           + (record.source ? `<p class="card-meta">出处：${esc(record.source)}</p>` : '') + '</div>'
-        : `<div class="notice">${NO_TEXT}</div>`
+        : onlineNotice('records')
     } else if (tab === 'skills' || tab === 'voice') {
       const ready = tab === 'skills' ? corpus.operators && corpus.operators.size : corpus.voices && corpus.voices.size
-      body = ready ? gameText(corpus.read(e.id, tab, 1e6)) : `<div class="notice">${NO_TEXT}</div>`
+      body = ready ? gameText(corpus.read(e.id, tab, 1e6)) : onlineNotice(tab)
     } else {
       body = `<ul class="ev-list">${related.map((ev) => evItem(ev)).join('')}</ul>`
     }
@@ -1089,9 +1220,9 @@
       : ''
     let body
     if (s.pending) {
-      body = `<div class="notice">${NO_TEXT}</div>`
+      body = onlineNotice('story', s)
     } else {
-      body = '<div class="notice"><span class="label">Notice</span>以下是游戏原文，来自本机下载的数据，仅供自己查阅。</div><div class="lines">'
+      body = '<div class="notice"><span class="label">Notice</span>以下是游戏原文，来自本机下载或在线读取的游戏数据，仅供自己查阅。</div><div class="lines">'
         + s.lines.slice(0, storyShown).map((l) => `<div class="line${l.speaker === '旁白' ? ' narr' : ''}"><span class="who">${esc(l.speaker)}</span><span class="say">${esc(l.text)}</span></div>`).join('')
         + '</div>'
         + (s.lines.length > storyShown ? `<button class="btn btn-ghost more" id="story-more">显示全部 ${s.lines.length} 句 +</button>` : '')
@@ -1156,6 +1287,8 @@
     if (target.dataset.tab) {
       tab = target.dataset.tab
       renderDetail()
+    } else if (target.dataset.onlineRetry) {
+      retryOnline(target.dataset.onlineRetry)
     } else if (target.id === 'back') {
       go({ id: '' })
     } else if (target.id === 'story-more') {
