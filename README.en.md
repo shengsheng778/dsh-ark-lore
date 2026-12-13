@@ -6,6 +6,7 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
   <img alt="Node 20+" src="https://img.shields.io/badge/node-%E2%89%A520-339933?logo=node.js&logoColor=white">
   <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-6f42c1">
+  <a href="https://mcprush.com/to/arknights-lore-mcp?ref=badge"><img alt="Arknights Lore MCP on mcprush" src="https://mcprush.com/badge/arknights-lore-mcp/score.svg"></a>
 </p>
 
 **Give your AI real Arknights knowledge: operator records, story scripts and an in-world Terra-calendar timeline, looked up on demand instead of stuffed into the prompt.**

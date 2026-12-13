@@ -6,6 +6,7 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
   <img alt="Node 20+" src="https://img.shields.io/badge/node-%E2%89%A520-339933?logo=node.js&logoColor=white">
   <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-6f42c1">
+  <a href="https://mcprush.com/to/arknights-lore-mcp?ref=badge"><img alt="Arknights Lore MCP on mcprush" src="https://mcprush.com/badge/arknights-lore-mcp/score.svg"></a>
 </p>
 
 **让 AI 真的懂《明日方舟》：干员档案、剧情台词、泰拉历时间线，问到哪查到哪，不用把设定整本塞进提示词。**
