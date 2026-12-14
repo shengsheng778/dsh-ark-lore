@@ -6,6 +6,7 @@
   <a href="https://github.com/shengsheng778/dsh-ark-lore/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
   <img alt="Node 20+" src="https://img.shields.io/badge/node-%E2%89%A520-339933?logo=node.js&logoColor=white">
   <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-6f42c1">
+  <a href="https://glama.ai/mcp/servers/shengsheng778/dsh-ark-lore"><img alt="dsh-ark-lore MCP server on Glama" src="https://glama.ai/mcp/servers/shengsheng778/dsh-ark-lore/badges/score.svg"></a>
 </p>
 
 **让 AI 真的懂《明日方舟》：干员档案、剧情台词、泰拉历时间线，问到哪查到哪，不用把设定整本塞进提示词。**
@@ -125,6 +126,10 @@ claude mcp add ark-lore -- npx -y dsh-ark-lore
 ```
 
 想换存储位置，在 `args` 后面加 `"--state", "/你的/目录"`，或者设环境变量 `ARK_LORE_STATE`。和 DSH 共用默认的 `~/.dsh/ark-lore`，原文下载一次两边都能用。第一次读剧情前，让模型跑一次 `ark_web action=fetch_text`，或者跑 `npx -p dsh-ark-lore ark-lore-fetch-text` 一次拉完。
+
+### 在 Glama 上先看看
+
+这个服务在 [Glama 收录页](https://glama.ai/mcp/servers/shengsheng778/dsh-ark-lore)上有条目：能浏览七个工具、看质量评分，也能用 [MCP Inspector](https://glama.ai/mcp/inspector) 在线试跑，再决定装不装。
 
 ## 不开 AI 也能用
 
