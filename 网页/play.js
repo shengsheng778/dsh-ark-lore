@@ -43,19 +43,29 @@
 
   function frame(body) {
     return '<div class="play-inner enter">'
-      + '<header class="play-head"><div><span class="label">Terra Archive · Recreation</span><h1 class="card-title">玩法</h1></div>'
+      + '<header class="play-head"><div class="play-fx" aria-hidden="true"><canvas class="play-cv"></canvas></div><div><span class="label">Terra Archive · Recreation</span><h1 class="card-title">玩法</h1></div>'
       + '<button class="btn btn-ghost" data-act="close" type="button">× Close</button></header>'
       + `<div class="tabs" role="tablist">${TABS.map(([key, label, en], i) => `<button role="tab" data-play-tab="${key}" aria-selected="${tab === key}"><span class="num">${pad(i + 1)}</span> ${esc(label)} <span class="label">${esc(en)}</span></button>`).join('')}</div>`
       + `<div class="play-body">${body}</div></div>`
+  }
+
+  // 标题区右侧的小源石，和详情页标题区同一套；每次重画先停掉上一个
+  let badge = null
+  function mountPlayBadge() {
+    if (badge) badge.destroy()
+    badge = null
+    const cv = box.querySelector('.play-cv')
+    if (cv && window.ArkStar) badge = window.ArkStar.mountBadge(cv, { key: 'play-' + tab, sats: 3 })
   }
 
   function render() {
     const want = readPlay()
     box.hidden = !want
     document.body.classList.toggle('playing', Boolean(want))
-    if (!want) return
+    if (!want) { if (badge) { badge.destroy(); badge = null } return }
     if (TABS.some(([key]) => key === want)) tab = want
     box.innerHTML = frame(tab === 'quiz' ? quizHtml() : tab === 'daily' ? dailyHtml() : personaHtml())
+    mountPlayBadge()
     if (tab === 'daily') drawDaily()
     document.title = `${TABS.find(([key]) => key === tab)[1]} · 方舟记忆库`
   }

@@ -20,7 +20,7 @@ export function bundleCorpus() {
   // 玩法模块各包一层函数，免得顶层名字和 corpus.js 撞上；导出的名字摊到外层，后面的模块能直接用
   const modules = []
   const names = []
-  for (const file of ['./quiz.js', './persona.js', './daily.js']) {
+  for (const file of ['./quiz.js', './persona.js', './daily.js', './gamedata.js']) {
     const source = read(file)
     const exported = [...source.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|class)\s+([A-Za-z_$][\w$]*)/gm)].map((match) => match[1])
     modules.push(`const { ${exported.join(', ')} } = (function () {\n${strip(source)}\nreturn { ${exported.join(', ')} };\n})();`)
@@ -46,6 +46,9 @@ export function buildWeb(corpus, outDir, { withText = false, version = '' } = {}
     .replace('/*__STYLE__*/', () => `${read('../网页/style.css')}\n${read('../网页/play.css')}`)
     .replace('/*__CORPUS__*/', () => scriptSafe(bundleCorpus()))
     .replace('/*__DATA__*/', () => `window.ARK_DATA = ${jsonSafe(data)};`)
+    .replace('/*__STAR__*/', () => scriptSafe(read('../网页/star.js')))
+    .replace('/*__NEURAL__*/', () => scriptSafe(read('../网页/neural2d.js')))
+    .replace('/*__STAR3D__*/', () => scriptSafe(read('../网页/star3d.js')))
     .replace('/*__APP__*/', () => scriptSafe(read('../网页/app.js')))
     .replace('/*__PLAY__*/', () => scriptSafe(read('../网页/play.js')))
     .replaceAll('__VERSION__', version || '')

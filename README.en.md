@@ -29,8 +29,8 @@ Then ask the AI to run `ark_web action=fetch_text` once to download story and re
 ## At a glance
 
 - **On demand, not in context**: only seven tool definitions stay loaded (about 3-4k tokens); each lookup returns a few hundred to about a thousand characters, with a hard cap.
-- **503 entities, 607 events**: nations, cities, organizations, people and concepts; events from 1002 to 1099, ordered by the Terra calendar.
-- **Stories and records**: an index of 2,326 story segments (main story, operator records, events, roguelike) and 3,658 record entries for 423 operators. Searchable by title, chapter or alias; the text itself is downloaded after install, not bundled.
+- **511 entities, 617 events**: nations, cities, organizations, people and concepts; events from 1002 to 1099, ordered by the Terra calendar.
+- **Stories and records**: an index of 2,326 story segments (main story, operator records, events, roguelike) and 3,658 record entries for 441 operators. Searchable by title, chapter or alias; the text itself is downloaded after install, not bundled.
 - **70 community memes**, kept apart from canon and out of the timeline.
 - **PRTS fallback**: `ark_web` searches and reads PRTS, saves verified corrections locally, and can sync new game stories.
 - **Multilingual side-by-side**: `ark_lang` lines up voice lines, operator records, skills and story passages across CN Simplified Chinese, Global English, Japanese and Korean, and lists each operator's voice languages and voice actors, including the 24 Chinese regional-dialect dubs.

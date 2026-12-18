@@ -62,6 +62,8 @@ export function snapshot(corpus, { withText = false, version = '' } = {}) {
     records,
     // 有剧情原文时 hasRecords 才有意义：哪些实体有档案可读
     recordIds: [...new Set([...corpus.records.keys(), ...corpus.pendingRecords])].sort(),
+    // 手写干员条目 id → 游戏 charId（网页拿它取头像、对技能语音）
+    charIds: corpus.recordCharIds ?? {},
     chapters: corpus.chapterAliases,
     ...(withText ? { gamedata: gamedataOf(corpus) } : {}),
   }
