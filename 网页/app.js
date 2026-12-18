@@ -25,6 +25,7 @@
     records: (TEXT && TEXT.records) || {},
     chapters: DATA.chapters,
     pendingRecords: DATA.recordIds || [],
+    recordCharIds: DATA.charIds || {},
     gamedata: (TEXT && TEXT.gamedata) || {},
   })
   const enemyMap = corpus.enemyById || new Map()
@@ -189,7 +190,7 @@
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && document.body.classList.contains('side-open')) { setSide(false); $('side-toggle').focus() }
     // 首页：Esc 一层一层退——先收详情栏，再回总览
-    else if (event.key === 'Escape' && homeSel >= 0 && $('star') && !event.target.closest('input, textarea')) { if (g3 && noteId && noteFull) { noteFull = false; paintPanel(true) } else if (g3 && noteId) closeItem(); else if (g3) backGraph3d(); else if (noteId && noteFull) { noteFull = false; paintPanel(true) } else if (noteId) closeItem(); else if (inStory() && storyPath.length) storyUp(); else pickSat(-1) }
+    else if (event.key === 'Escape' && homeSel >= 0 && $('star') && !event.target.closest('input, textarea')) { if (g3 && noteId && noteFull) { noteFull = false; paintPanel(true) } else if (g3 && noteId) closeItem(); else if (g3) backGraph3d(); else if (noteId && noteFull) { noteFull = false; paintPanel(true) } else if (noteId) closeItem(); else if (inDrill() && storyPath.length) storyUp(); else pickSat(-1) }
   })
   $('side').addEventListener('click', (event) => {
     const button = event.target.closest('button')
@@ -317,6 +318,136 @@
 
   // ---------- 详情 ----------
   const NO_TEXT = '<span class="label">No data · 原文未下载</span>原文不随网页分发。想在本机看：装插件后运行 <code>npx -p dsh-ark-lore ark-lore fetch</code> 下载，再用 <code>npx -p dsh-ark-lore ark-lore web --with-text</code> 生成带原文的本地网页（别把它传到网上）。'
+  // ---------- 在线读原文 ----------
+  // 网页不带游戏原文；联网时，点到技能·模组、语音、档案、剧情页签就从 ArknightsGameData 镜像现拉（和插件的 fetch 同一个来源、同一套抽取代码），
+  // 抽好的精简结果存进这台电脑浏览器的 IndexedDB，下次直接用。原文始终不进仓库、不进网页文件。
+  const ONLINE_BASES = [
+    'https://fastly.jsdelivr.net/gh/Kengxxiao/ArknightsGameData@master/zh_CN/gamedata/',
+    'https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData/master/zh_CN/gamedata/',
+  ]
+  const ONLINE_KEEP_DAYS = 30
+  const online = {}
+  const onlineLabel = { skills: '技能·模组', voice: '语音', records: '干员档案', story: '剧情原文' }
+  const canOnline = () => !TEXT && typeof fetch === 'function' && window.ArkLore.extractOperators && !(typeof navigator !== 'undefined' && navigator.onLine === false)
+  function idb() {
+    return new Promise((resolve) => {
+      try {
+        const req = indexedDB.open('ark-lore-online', 1)
+        req.onupgradeneeded = () => req.result.createObjectStore('kv')
+        req.onsuccess = () => resolve(req.result)
+        req.onerror = () => resolve(null)
+      } catch (_) { resolve(null) }
+    })
+  }
+  async function cacheGet(key) {
+    const db = await idb()
+    if (!db) return null
+    return new Promise((resolve) => {
+      try {
+        const req = db.transaction('kv').objectStore('kv').get(key)
+        req.onsuccess = () => {
+          const row = req.result
+          resolve(row && Date.now() - row.at < ONLINE_KEEP_DAYS * 864e5 ? row.value : null)
+        }
+        req.onerror = () => resolve(null)
+      } catch (_) { resolve(null) }
+    })
+  }
+  async function cachePut(key, value) {
+    const db = await idb()
+    if (!db) return
+    try { db.transaction('kv', 'readwrite').objectStore('kv').put({ at: Date.now(), value }, key) } catch (_) {}
+  }
+  async function gameFile(path, as, timeoutMs) {
+    let last = null
+    for (const base of ONLINE_BASES) {
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null
+      const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : 0
+      try {
+        const res = await fetch(base + path, ctl ? { signal: ctl.signal } : {})
+        if (!res.ok) { last = new Error(`HTTP ${res.status}`); continue }
+        return as === 'json' ? await res.json() : await res.text()
+      } catch (error) {
+        last = error
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+    throw last || new Error('镜像都连不上')
+  }
+  const ONLINE_PARTS = {
+    skills: async () => {
+      const L = window.ArkLore
+      const T = L.GAMEDATA_TABLES
+      const tables = {}
+      for (const name of ['character', 'patch', 'skill', 'uniequip', 'battleEquip']) tables[name] = await gameFile(T[name], 'json', 180000)
+      return { operators: L.extractOperators(tables) }
+    },
+    voice: async () => {
+      const L = window.ArkLore
+      const T = L.GAMEDATA_TABLES
+      return { voices: L.extractVoices(await gameFile(T.charword, 'json', 180000), await gameFile(T.patch, 'json', 60000)) }
+    },
+    records: async () => {
+      const table = await gameFile('excel/handbook_info_table.json', 'json', 180000)
+      return { records: window.ArkLore.recordsFromHandbook(table, [...corpus.pendingRecords], corpus.recordCharIds || {}) }
+    },
+  }
+  function applyOnline(value) {
+    if (value.operators && Object.keys(value.operators).length) corpus.addGameData({ operators: value.operators })
+    if (value.voices && Object.keys(value.voices).length) corpus.addGameData({ voices: value.voices })
+    if (value.records) corpus.addRecords(value.records)
+  }
+  function repaintOnline() {
+    if (noteId && $('nx-panel') && $('nx-panel').innerHTML) paintPanel(false)
+    else renderDetail()
+  }
+  // 页签渲染时调用：已经有就返回 ''；正在拉就返回进度提示；拉不了返回 NO_TEXT
+  function onlineNotice(part, storyRow) {
+    const key = part === 'story' ? `story:${storyRow.id}` : part
+    if (!canOnline()) return `<div class="notice">${NO_TEXT}</div>`
+    const st = online[key]
+    if (st && st.state === 'fail') {
+      return `<div class="notice"><span class="label">Offline</span>在线读取${esc(onlineLabel[part])}没成功（${esc(st.msg)}）。<button class="btn btn-ghost" type="button" data-online-retry="${esc(key)}">再试一次</button></div><div class="notice">${NO_TEXT}</div>`
+    }
+    if (st && st.state === 'done') return '<div class="notice"><span class="label">No data</span>游戏数据里没有这一条。</div>'
+    if (!st) setTimeout(() => startOnline(part, storyRow), 0)
+    const big = part === 'story' ? '' : '第一次要从镜像下几十 MB 的游戏数据表，读完存在这台电脑的浏览器里，下次直接打开。'
+    return `<div class="notice"><span class="label">Loading</span>正在从 ArknightsGameData 镜像在线读取${esc(onlineLabel[part])}…${big}</div>`
+  }
+  function retryOnline(k) {
+    delete online[k]
+    if (k.startsWith('story:')) startOnline('story', corpus.storyById.get(k.slice(6)))
+    else startOnline(k)
+    repaintOnline()
+  }
+  async function startOnline(part, storyRow) {
+    const key = part === 'story' ? `story:${storyRow.id}` : part
+    if (online[key] && online[key].state !== 'fail') return
+    online[key] = { state: 'loading' }
+    try {
+      if (part === 'story') {
+        let lines = await cacheGet(key)
+        if (!lines) {
+          lines = window.ArkLore.parseStory(await gameFile(window.ArkLore.storyPath(storyRow.id), 'text', 60000), { format: storyRow.format })
+          if (!lines.length) throw new Error('正文是空的')
+          cachePut(key, lines)
+        }
+        corpus.fillStory(storyRow.id, lines)
+      } else {
+        let value = await cacheGet(key)
+        if (!value) {
+          value = await ONLINE_PARTS[part]()
+          cachePut(key, value)
+        }
+        applyOnline(value)
+      }
+      online[key] = { state: 'done' }
+    } catch (error) {
+      online[key] = { state: 'fail', msg: error && error.name === 'AbortError' ? '超时' : String((error && error.message) || error).slice(0, 80) }
+    }
+    repaintOnline()
+  }
   let tab = ''
 
   const chips = (items) => items.length ? `<div class="chips">${items.join('')}</div>` : ''
@@ -523,12 +654,36 @@
     if (storyPath[1] && L.subs.get(storyPath[1])) out.push(L.subs.get(storyPath[1]).name)
     return out
   }
+  // 干员·人物也不一上来铺开四百多人：先按势力分组（人多的在前），点了势力才显示这一势力的人
+  let personTreeCache = null
+  function personTree() {
+    if (personTreeCache) return personTreeCache
+    const famous = new Map(FAMOUS.map((name, i) => [corpus.aliasToId.get(window.ArkLore.norm(name)), i]))
+    const groups = new Map()
+    for (const e of people) {
+      const f = e.faction || '无所属'
+      if (!groups.has(f)) groups.set(f, [])
+      groups.get(f).push(e)
+    }
+    for (const rows of groups.values()) rows.sort((a, b) => (famous.has(a.id) ? famous.get(a.id) : 99) - (famous.has(b.id) ? famous.get(b.id) : 99))
+    personTreeCache = groups
+    return groups
+  }
+  function personRows() {
+    const groups = personTree()
+    if (storyPath[0] && groups.has(storyPath[0])) return groups.get(storyPath[0])
+    return [...groups].map(([f, rows]) => {
+      const famous = rows.slice(0, 2).map((e) => e.name).join('、')
+      return groupRow(`pf:${f}`, f, rows.length, famous)
+    })
+  }
   function storyDrill(gid) {
-    storyPath = gid.slice(3).split('/')
+    storyPath = gid.startsWith('pf:') ? [gid.slice(3)] : gid.slice(3).split('/')
     fanPage = 0
     refreshFan()
   }
   function storyUp() {
+    if (!inStory()) { storyPath = []; fanPage = 0; refreshFan(); return }
     const tree = storyTree()
     const L = tree.lines.find((x) => x.key === storyPath[0])
     storyPath = storyPath.length > 1 && L && L.list.length > 1 ? storyPath.slice(0, 1) : []
@@ -541,13 +696,11 @@
     if (star) { star.sync(); if (noteId) star.setNote(true, noteId) }
   }
   const inStory = () => (starNodes()[homeSel] || {}).key === 'story'
+  const inDrill = () => ['story', 'person'].includes((starNodes()[homeSel] || {}).key)
   function fanRows(n) {
     if (n.key === 'story') return storyRows()
+    if (n.key === 'person') return personRows()
     let rows = n.rows
-    if (n.key === 'person') {
-      const picked = FAMOUS.map((name) => corpus.byId.get(corpus.aliasToId.get(window.ArkLore.norm(name)))).filter((e) => e && e.type === 'person')
-      rows = [...picked, ...rows.filter((r) => !picked.includes(r))]
-    }
     if (n.key === 'event') rows = rows.slice().reverse()
     return rows
   }
@@ -572,7 +725,7 @@
     const title = (row) => row.name || row.title || row.term
     return rows.slice(from, from + per).map((row, i) => row.group
       ? `<button class="nx-item grp" type="button" role="listitem" data-group="${esc(row.id)}" style="--kc:${n.color};--i:${i}">`
-        + `<span class="dot"></span><span class="bd"><b>${esc(row.name)} <i>›</i></b><span class="mt"><span class="g">${fmt(row.count)} 段</span>${row.sub ? `<span>${esc(row.sub)}</span>` : ''}</span></span></button>`
+        + `<span class="dot"></span><span class="bd"><b>${esc(row.name)} <i>›</i></b><span class="mt"><span class="g">${fmt(row.count)} ${n.key === 'person' ? '人' : '段'}</span>${row.sub ? `<span>${esc(row.sub)}</span>` : ''}</span></span></button>`
       : `<button class="nx-item${row.id === noteId ? ' on' : ''}" type="button" role="listitem" data-item="${esc(row.id)}" style="--kc:${n.color};--i:${i}">`
       + `<span class="dot"></span><span class="bd"><b>${esc(title(row))}</b><span class="mt">${fanMeta(n.key, row)}</span></span></button>`).join('')
       + `<div class="nx-pager"><button type="button" data-page="-1"${fanPage ? '' : ' disabled'} aria-label="上一组">‹</button>`
@@ -587,6 +740,7 @@
     return `<button class="nx-cb-back" type="button" data-back="1" aria-label="返回上一层（Esc）">←</button>`
       + '<button type="button" data-sat="-1">泰拉档案 <em>Core</em></button><span>/</span>'
       + `<button type="button" data-sat="${homeSel}" style="color:${n.color}">${esc(n.label)} <em>${esc(n.en)}</em></button>`
+      + (n.key === 'person' && storyPath[0] ? `<span>/</span><button type="button" data-spath="0">${esc(storyPath[0])}</button>` : '')
       + (n.key === 'story' ? storyCrumbs().map((c, k) => `<span>/</span><button type="button" data-spath="${k}">${esc(c)}</button>`).join('') : '')
       + (note ? `<span>/</span><b>${esc(note)}</b>` : '') + '<kbd>Esc</kbd>'
   }
@@ -724,15 +878,65 @@
   const G3_COLOR = (kind) => kind === 'person' ? NX_COLOR.person : kind === 'event' ? NX_COLOR.event : kind === 'concept' ? NX_COLOR.concept : NX_COLOR.faction
   // 关系网的干员头像：打开关系网时按需从 PRTS 取（只请求这一种图片，不打包进仓库）；没网、取不到或超时，节点就照旧画成发光源石。
   // 本机想换图可以在页面加载前设 window.ARK_AVATARS = { 条目id: '图片地址' }
-  const PRTS_AVATAR = (name) => `https://prts.wiki/index.php?title=Special:Redirect/file/${encodeURIComponent(`头像_${name}.png`)}`
+  // 一个地址取不到就换下一个，全失败才画源石：
+  // ① PRTS 图片站直链（按 MediaWiki 的规则用文件名 md5 算目录，不走 index.php，国内最快）
+  // ② jsDelivr 镜像的 GitHub 头像库（按 charId）③ GitHub 原站 ④ PRTS 的 Special:Redirect
+  const md5 = (str) => {
+    const bytes = new TextEncoder().encode(str)
+    const n = ((bytes.length + 8) >>> 6) + 1
+    const w = new Uint32Array(n * 16)
+    for (let i = 0; i < bytes.length; i++) w[i >> 2] |= bytes[i] << ((i % 4) * 8)
+    w[bytes.length >> 2] |= 0x80 << ((bytes.length % 4) * 8)
+    w[n * 16 - 2] = bytes.length * 8
+    const K = []
+    for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32) >>> 0
+    const S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21]
+    let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476
+    for (let o = 0; o < w.length; o += 16) {
+      let a = a0, b = b0, c = c0, d = d0
+      for (let i = 0; i < 64; i++) {
+        const r = i >> 4
+        let f, g
+        if (r === 0) { f = (b & c) | (~b & d); g = i }
+        else if (r === 1) { f = (d & b) | (~d & c); g = (5 * i + 1) % 16 }
+        else if (r === 2) { f = b ^ c ^ d; g = (3 * i + 5) % 16 }
+        else { f = c ^ (b | ~d); g = (7 * i) % 16 }
+        const t = d
+        d = c
+        c = b
+        const x = (a + f + K[i] + w[o + g]) >>> 0
+        const sh = S[r * 4 + (i % 4)]
+        b = (b + ((x << sh) | (x >>> (32 - sh)))) >>> 0
+        a = t
+      }
+      a0 = (a0 + a) >>> 0; b0 = (b0 + b) >>> 0; c0 = (c0 + c) >>> 0; d0 = (d0 + d) >>> 0
+    }
+    return [a0, b0, c0, d0].map((v) => [0, 8, 16, 24].map((k) => ((v >>> k) & 255).toString(16).padStart(2, '0')).join('')).join('')
+  }
+  const prtsFile = (file) => {
+    const name = file.replace(/ /g, '_')
+    const h = md5(name)
+    return `https://media.prts.wiki/${h[0]}/${h.slice(0, 2)}/${encodeURIComponent(name)}`
+  }
   const avatarOf = (n) => {
     const m = window.ARK_AVATARS
     if (m && typeof m === 'object' && typeof m[n.id] === 'string') return m[n.id]
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return ''
     const e = corpus.byId.get(n.id)
     const op = e && e.type === 'person' && (/^op\.char_/.test(n.id) || (typeof corpus._isOperator === 'function' && corpus._isOperator(e)))
-    return op && n.label ? PRTS_AVATAR(n.label) : ''
+    if (!op) return ''
+    const name = e.name || n.label
+    const charId = typeof corpus.charIdOf === 'function' ? corpus.charIdOf(n.id) : ''
+    const urls = []
+    if (name) urls.push(prtsFile(`头像_${name}.png`))
+    if (charId) {
+      urls.push(`https://fastly.jsdelivr.net/gh/yuanyan3060/ArknightsGameResource@main/avatar/${charId}.png`)
+      urls.push(`https://raw.githubusercontent.com/yuanyan3060/ArknightsGameResource/main/avatar/${charId}.png`)
+    }
+    if (name) urls.push(`https://prts.wiki/index.php?title=Special:Redirect/file/${encodeURIComponent(`头像_${name}.png`)}`)
+    return urls
   }
+  window.ArkAvatarDebug = (id) => avatarOf({ id, label: nameOf(id) })
   const G3_TYPES = ['member', 'origin', 'event', 'story', 'mention']
   function g3Ego(id) {
     const g = relGraph()
@@ -865,7 +1069,8 @@
     const at = cat ? starNodes().findIndex((n) => n.key === cat) : -1
     if (at < 0) return go({ q, cat: '', id: '' })
     if (cat === 'story') { const w = storyTree().where.get(id); if (w) { const L = storyTree().lines.find((x) => x.key === w[0]); storyPath = L && L.list.length === 1 ? [w[0]] : w.slice() } }
-    if (at !== homeSel || cat === 'story') {
+    if (cat === 'person') { const e = corpus.byId.get(id); storyPath = [(e && e.faction) || '无所属'] }
+    if (at !== homeSel || cat === 'story' || cat === 'person') {
       const rows = fanRows(starNodes()[at])
       const per = star && star.capacity ? star.capacity() : 12
       fanPage = Math.max(0, Math.floor(rows.findIndex((r) => r.id === id) / per))
@@ -926,9 +1131,10 @@
     if (b.dataset.closeNote) { closeItem(); return true }
     if (b.dataset.group) { if (noteId) closeItem(); storyDrill(b.dataset.group); return true }
     if (b.dataset.spath != null) { if (noteId) closeItem(); storyPath = storyPath.slice(0, Number(b.dataset.spath) + 1); fanPage = 0; refreshFan(); return true }
-    if (b.dataset.back) { if (noteId) closeItem(); else if (inStory() && storyPath.length) storyUp(); else pickSat(-1); return true }
+    if (b.dataset.back) { if (noteId) closeItem(); else if (inDrill() && storyPath.length) storyUp(); else pickSat(-1); return true }
     if (b.dataset.page) { fanPage = Math.max(0, fanPage + Number(b.dataset.page)); const keep = noteId; $('star-fan').innerHTML = fanHtml(); star.sync(); if (keep) star.setNote(true, keep); return true }
     if (b.dataset.try) { tryOpen(b.dataset.try); return true }
+    if (b.dataset.onlineRetry) { retryOnline(b.dataset.onlineRetry); return true }
     if (b.dataset.sat != null) {
       const i = Number(b.dataset.sat)
       if (i < 0) pickSat(-1)
@@ -964,10 +1170,10 @@
       body = record
         ? '<div class="paper">' + record.sections.map((s, i) => `${section(i + 1, s.title)}<div class="body">${esc(s.text)}</div>`).join('')
           + (record.source ? `<p class="card-meta">出处：${esc(record.source)}</p>` : '') + '</div>'
-        : `<div class="notice">${NO_TEXT}</div>`
+        : onlineNotice('records')
     } else if (tab === 'skills' || tab === 'voice') {
       const ready = tab === 'skills' ? corpus.operators && corpus.operators.size : corpus.voices && corpus.voices.size
-      body = ready ? gameText(corpus.read(e.id, tab, 1e6)) : `<div class="notice">${NO_TEXT}</div>`
+      body = ready ? gameText(corpus.read(e.id, tab, 1e6)) : onlineNotice(tab)
     } else {
       body = `<ul class="ev-list">${related.map((ev) => evItem(ev)).join('')}</ul>`
     }
@@ -1014,9 +1220,9 @@
       : ''
     let body
     if (s.pending) {
-      body = `<div class="notice">${NO_TEXT}</div>`
+      body = onlineNotice('story', s)
     } else {
-      body = '<div class="notice"><span class="label">Notice</span>以下是游戏原文，来自本机下载的数据，仅供自己查阅。</div><div class="lines">'
+      body = '<div class="notice"><span class="label">Notice</span>以下是游戏原文，来自本机下载或在线读取的游戏数据，仅供自己查阅。</div><div class="lines">'
         + s.lines.slice(0, storyShown).map((l) => `<div class="line${l.speaker === '旁白' ? ' narr' : ''}"><span class="who">${esc(l.speaker)}</span><span class="say">${esc(l.text)}</span></div>`).join('')
         + '</div>'
         + (s.lines.length > storyShown ? `<button class="btn btn-ghost more" id="story-more">显示全部 ${s.lines.length} 句 +</button>` : '')
@@ -1081,6 +1287,8 @@
     if (target.dataset.tab) {
       tab = target.dataset.tab
       renderDetail()
+    } else if (target.dataset.onlineRetry) {
+      retryOnline(target.dataset.onlineRetry)
     } else if (target.id === 'back') {
       go({ id: '' })
     } else if (target.id === 'story-more') {

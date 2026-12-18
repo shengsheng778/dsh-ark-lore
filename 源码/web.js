@@ -20,7 +20,7 @@ export function bundleCorpus() {
   // 玩法模块各包一层函数，免得顶层名字和 corpus.js 撞上；导出的名字摊到外层，后面的模块能直接用
   const modules = []
   const names = []
-  for (const file of ['./quiz.js', './persona.js', './daily.js']) {
+  for (const file of ['./quiz.js', './persona.js', './daily.js', './gamedata.js']) {
     const source = read(file)
     const exported = [...source.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|class)\s+([A-Za-z_$][\w$]*)/gm)].map((match) => match[1])
     modules.push(`const { ${exported.join(', ')} } = (function () {\n${strip(source)}\nreturn { ${exported.join(', ')} };\n})();`)
