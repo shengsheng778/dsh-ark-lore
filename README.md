@@ -156,8 +156,6 @@ ark-lore help                # 全部用法
 
 **网页版**
 
-国内访问：<https://189.105.66.141:8444/ark/>（香港服务器，不带原文）
-
 ```bash
 ark-lore web                 # 生成 ./ark-lore-web/index.html，双击就能开
 ark-lore web --with-text     # 带上本机已下载的原文（只给自己看，别上传）
